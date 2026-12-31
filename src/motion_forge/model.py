@@ -16,7 +16,10 @@ SPACE = dict(handedness="right", up="+Y", forward="+Z", length="m", rotation="xy
 
 
 def _floats(value, shape):
-    a = np.array(value, dtype=float, copy=True)
+    raw = np.asarray(value)
+    if raw.dtype.kind not in "iuf":
+        raise ValueError("expected a numeric array")
+    a = raw.astype(float, copy=True)
     if a.shape != shape or not np.all(np.isfinite(a)):
         raise ValueError(f"expected finite {shape}, received {a.shape}")
     return a
@@ -65,6 +68,17 @@ class Rig:
         self.offsets = _floats(self.offsets, (n, 3))
         self.rest = identity(n) if self.rest is None else _rotations(self.rest, (n,))
 
+    @classmethod
+    def from_dict(cls, obj):
+        fields = {"names", "parents", "offsets", "rest", "ends"}
+        if not isinstance(obj, dict) or obj.keys() != fields:
+            raise ValueError("expected names, parents, offsets, rest and ends in rig")
+        if not all(isinstance(obj[k], (list, tuple)) for k in fields):
+            raise ValueError("rig fields must be arrays")
+        if not all(isinstance(k, str) for k in (*obj["names"], *obj["ends"])):
+            raise ValueError("expected joint names as strings")
+        return cls(**obj)
+
     def index(self, name):
         return self.names.index(name)
 
@@ -101,6 +115,10 @@ class Clip:
         self.rig = deepcopy(self.rig)
         self.sources = deepcopy(self.sources)
         self.meta = deepcopy(self.meta)
+        if not isinstance(self.rig, Rig) or not isinstance(self.contacts, dict):
+            raise ValueError("expected a Rig and an object of contacts")
+        if not isinstance(self.local, (np.ndarray, list, tuple)) or np.ndim(self.local) != 3:
+            raise ValueError("expected [frame, joint, xyzw] local rotations")
         f, n = len(self), len(self.rig)
         if not f:
             raise ValueError("empty clip")
@@ -184,12 +202,12 @@ class Clip:
 
     @classmethod
     def from_dict(cls, obj):
-        if obj.get("version") != VERSION or obj.get("space") != SPACE:
+        if not isinstance(obj, dict) or obj.get("version") != VERSION or obj.get("space") != SPACE:
             raise ValueError("unknown format version or coordinate convention")
-        return cls(
-            Rig(**obj["rig"]),
-            **{k: obj[k] for k in ("fps", "local", "translations", "contacts", "sources", "meta")},
-        )
+        fields = ("fps", "local", "translations", "contacts", "sources", "meta")
+        if obj.keys() != {"version", "space", "rig", *fields}:
+            raise ValueError("unexpected or missing clip field; store extensions in meta")
+        return cls(Rig.from_dict(obj["rig"]), **{k: obj[k] for k in fields})
 
 
 def save(clip, path, **bvh_options):
@@ -223,10 +241,10 @@ def load_rig(path, **bvh_options):
     path = Path(path)
     if path.suffix.lower() == ".json":
         doc = json.loads(path.read_text(encoding="utf-8"))
-        if doc.get("version") == "motion-forge-rig/1":
-            if doc.get("space") != SPACE:
-                raise ValueError("expected canonical coordinates for rig")
-            return Rig(**doc["rig"])
+        if isinstance(doc, dict) and doc.get("version") == "motion-forge-rig/1":
+            if doc.get("space") != SPACE or doc.keys() != {"version", "space", "rig"}:
+                raise ValueError("expected canonical coordinates and a standalone rig")
+            return Rig.from_dict(doc["rig"])
         return Clip.from_dict(doc).rig
     return load(path, **bvh_options).rig
 

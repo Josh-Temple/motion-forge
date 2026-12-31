@@ -127,3 +127,22 @@ def test_end_names_do_not_collide_with_later_joints():
     back = loads(dumps(Clip.still(rig)))
     assert back.rig.names == ("root", "a", "a__end_", "a__end")
     assert back.rig.ends == ("a__end_",)
+
+
+@pytest.mark.parametrize(
+    "changes", [None, {"local": None}, {"contacts": []}, {"rig": []}, {"extra": "x"}]
+)
+def test_invalid_json_structure_is_a_format_error(changes):
+    with pytest.raises(ValueError):
+        Clip.from_dict([] if changes is None else {**loads(TEXT).to_dict(), **changes})
+
+
+def test_rig_requires_named_complete_fields():
+    c = loads(TEXT).to_dict()
+    c["rig"].pop("rest")
+    with pytest.raises(ValueError):
+        Clip.from_dict(c)
+    c = loads(TEXT).to_dict()
+    c["local"][0][1][0] = "0"
+    with pytest.raises(ValueError):
+        Clip.from_dict(c)

@@ -3,6 +3,7 @@
 import argparse
 import json
 from dataclasses import replace
+from math import isfinite
 from pathlib import Path
 
 from .authoring import ACTIONS, Tuning, generate
@@ -18,6 +19,13 @@ from .timeline import join, loop, match_overlap, retime, stride
 
 Z_UP = [[1, 0, 0], [0, 0, 1], [0, -1, 0]]
 DEMOS = {"quadruped": (2, "四脚・対角歩容の機構例"), "tripod": (3, "六脚・交互三脚の機構例")}
+
+
+def _finite(value):
+    result = float(value)
+    if not isfinite(result):
+        raise argparse.ArgumentTypeError("expected a finite value")
+    return result
 
 
 def _source(args, path):
@@ -54,6 +62,8 @@ def _masks(c, specs, floor):
 
 
 def _edits(c, args):
+    if args.command == "edit" and args.crop:
+        c = c.crop(*args.crop)
     if args.speed != 1 or args.ramp_in or args.ramp_out or args.hold or args.resample:
         c = retime(
             c,
@@ -212,7 +222,10 @@ def parser():
         ("inspect", "read the rig and provenance"),
         ("generate", "author a motion without any measured data"),
         ("convert", "convert BVH / Motion Forge JSON"),
-        ("edit", "retime, stride, reflect, normalize, loop, aim, solve and pin, in that order"),
+        (
+            "edit",
+            "crop, retime, stride, reflect, normalize, loop, aim, solve and pin, in that order",
+        ),
         ("retarget", "transfer rest-relative rotations to a target clip's rig"),
         ("match", "suggest trims by pose, velocity and contact agreement"),
         ("join", "crossfade two or more clips on a common rig"),
@@ -227,7 +240,7 @@ def parser():
         if name == "generate":
             s.add_argument("action", choices=list(ACTIONS) + list(DEMOS))
             s.add_argument("--stage", choices=["block", "pin", "final"], default="final")
-            s.add_argument("--fps", type=float, default=60.0)
+            s.add_argument("--fps", type=_finite, default=60.0)
             s.add_argument(
                 "--tuning", metavar="JSON", help="mannequin style overrides as a JSON object"
             )
@@ -236,32 +249,40 @@ def parser():
                 s.add_argument("inputs", nargs=2 if name == "match" else "+")
             else:
                 s.add_argument("input")
-            s.add_argument("--scale", type=float, default=1.0, help="metres per input BVH unit")
+            s.add_argument("--scale", type=_finite, default=1.0, help="metres per input BVH unit")
             s.add_argument("--z-up", action="store_true", help="input BVH is Z up, -Y forward")
         s.add_argument("-o", "--output", required=name not in ("report", "inspect", "match"))
         if name not in ("inspect", "report", "render", "match"):
             s.add_argument(
-                "--output-scale", type=float, default=1.0, help="metres per output BVH unit"
+                "--output-scale", type=_finite, default=1.0, help="metres per output BVH unit"
             )
             s.add_argument("--output-z-up", action="store_true", help="write Z up, -Y forward BVH")
             s.add_argument("--order", default="ZXY", help="intrinsic BVH Euler order")
+        if name == "edit":
+            s.add_argument(
+                "--crop",
+                nargs=2,
+                type=int,
+                metavar=("START", "STOP"),
+                help="keep samples [START, STOP) before editing",
+            )
         if name in ("generate", "edit"):
-            s.add_argument("--speed", type=float, default=1.0)
-            s.add_argument("--resample", type=float, help="edited clip fps")
-            s.add_argument("--ramp-in", type=float, default=0.0, help="fraction [0..1]")
-            s.add_argument("--ramp-out", type=float, default=0.0, help="fraction [0..1]")
-            s.add_argument("--hold", type=float, default=0.0, help="end hold in seconds")
-            s.add_argument("--stride", type=float, default=1.0, help="horizontal root multiplier")
+            s.add_argument("--speed", type=_finite, default=1.0)
+            s.add_argument("--resample", type=_finite, help="edited clip fps")
+            s.add_argument("--ramp-in", type=_finite, default=0.0, help="fraction [0..1]")
+            s.add_argument("--ramp-out", type=_finite, default=0.0, help="fraction [0..1]")
+            s.add_argument("--hold", type=_finite, default=0.0, help="end hold in seconds")
+            s.add_argument("--stride", type=_finite, default=1.0, help="horizontal root multiplier")
             s.add_argument(
                 "--mirror", action="store_true", help="mirror X and swap Left/Right prefixes"
             )
             s.add_argument("--normalize", nargs="+", metavar="JOINT", help="ordered chain to scale")
             s.add_argument(
-                "--length", type=float, default=1.0, help="target chain length in metres"
+                "--length", type=_finite, default=1.0, help="target chain length in metres"
             )
-            s.add_argument("--loop", type=float, help="loop overlap seconds")
+            s.add_argument("--loop", type=_finite, help="loop overlap seconds")
             s.add_argument("--aim", nargs=4, metavar=("JOINT", "X", "Y", "Z"))
-            s.add_argument("--max-angle", type=float, default=45.0, help="aim cap in degrees")
+            s.add_argument("--max-angle", type=_finite, default=45.0, help="aim cap in degrees")
             s.add_argument(
                 "--ik", nargs=6, action="append", metavar=("BASE", "MID", "TIP", "X", "Y", "Z")
             )
@@ -278,21 +299,21 @@ def parser():
                 "Solve all legs with root height adjustment, infer missing masks.",
             )
         if name in ("edit", "generate", "report", "join"):
-            s.add_argument("--floor", type=float, default=0.0)
+            s.add_argument("--floor", type=_finite, default=0.0)
         if name == "inspect":
             s.add_argument("--rig-only", action="store_true", help="read/write a standalone rig")
         if name == "retarget":
             s.add_argument("target")
             s.add_argument("mapping", help="JSON object from source names to target names")
-            s.add_argument("--target-scale", type=float, default=1.0)
+            s.add_argument("--target-scale", type=_finite, default=1.0)
             s.add_argument("--target-z-up", action="store_true")
-            s.add_argument("--travel-scale", type=float, default=1.0)
+            s.add_argument("--travel-scale", type=_finite, default=1.0)
         if name == "match":
             s.add_argument(
-                "--max-head", type=float, default=0.0, help="allowed B prefix trim in seconds"
+                "--max-head", type=_finite, default=0.0, help="allowed B prefix trim in seconds"
             )
             s.add_argument(
-                "--max-tail", type=float, default=0.0, help="allowed A suffix trim in seconds"
+                "--max-tail", type=_finite, default=0.0, help="allowed A suffix trim in seconds"
             )
             s.add_argument("--joints", nargs="+", help="restrict geometry to these joint names")
         if name == "join":
@@ -301,9 +322,9 @@ def parser():
                 "--trim-tail", type=int, default=0, help="remove N samples from end of A"
             )
         if name in ("join", "match"):
-            s.add_argument("--overlap", type=float, default=0.3)
+            s.add_argument("--overlap", type=_finite, default=0.3)
             s.add_argument(
-                "--yaw", type=float, default=0.0, help="turn each incoming clip in radians"
+                "--yaw", type=_finite, default=0.0, help="turn each incoming clip in radians"
             )
         if name in ("report", "render"):
             s.add_argument("--human", action="store_true", help="requires the study's joint naming")

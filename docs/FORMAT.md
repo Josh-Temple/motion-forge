@@ -1,6 +1,6 @@
 # 共通形式 motion-forge/1
 
-交換用 JSON の構造は [JSON Schema](clip.schema.json)、値と次元の相互検証は `Clip.from_dict` と `Rig` を使う。編集結果は元クリップと配列・メタデータを共有しない。独自の処理を加える場合も、コピーした配列と `clip.edited` を使う。
+交換用 JSON の構造は [JSON Schema](clip.schema.json)、値と次元の相互検証は `Clip.from_dict` と `Rig` を使う。既知の最上位キーと rig の全項目を必須とし、拡張項目は meta に置く。編集結果は元クリップと配列・メタデータを共有しない。独自の処理を加える場合も、コピーした配列と `clip.edited` を使う。
 
 | フィールド | 意味 |
 |---|---|
@@ -26,5 +26,7 @@
 |FBX|DCC 間のリグ・アクション・メッシュ|単位、pre/post rotation、ボーン軸、実装差、SDK 条件|直接実装なし。Blender 側で変換後に FK を再検査する|
 
 BVH の `scale` は **1 ファイル単位あたりの m**、`basis` は直交行列。列ベクトルで `forge = scale * basis @ file`。出力も同じ引数で逆変換する。既定は m、恒等。回転は鏡映時に軸ベクトルの符号も変換する。1 標本 1 行、UTF-8、固有名、単一 ROOT、各軸・各種チャンネルは 1 回まで。読み込み時に End Site 名を親から合成。出力は深さ優先、基準回転を各時刻に焼き込み、必要な XYZ 平行移動と 3 回転に再構成する。元の Euler 数値、360 度を超えるフレーム間回転、チャンネル順、末端名、関節配列順は保証しない。FK は名前と親を対応させ比較する。
+
+CLI の `edit --crop START STOP` は元標本を 0 始まりの半開区間 [START, STOP) で切り、速度や FPS 変更をその後に適用する。研究用の選定表の last は両端含みのため STOP は last + 1。
 
 参考 [BVH 解説](https://research.cs.wisc.edu/graphics/Courses/cs-838-1999/Jeff/BVH.html) / [glTF 2.0](https://github.com/KhronosGroup/glTF/blob/main/specification/2.0/Specification.adoc) / [Blender BVH](https://docs.blender.org/manual/en/latest/addons/import_export/anim_bvh.html)。

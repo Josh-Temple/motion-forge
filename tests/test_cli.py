@@ -135,3 +135,17 @@ def test_tuning_cli(tmp_path, monkeypatch):
     assert load("weary.json").meta["tuning"]["weary_swing"] == 12
     with pytest.raises(SystemExit):
         main(["generate", "weary", "--tuning", '{"weary_swing":66}', "-o", "bad.json"])
+
+
+def test_clip_crop_and_bad_input(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    main(["generate", "walk_stop", "-o", "in.json"])
+    main(["edit", "in.json", "--crop", "15", "76", "--speed", "2", "-o", "cut.json"])
+    src, cut = load("in.json"), load("cut.json")
+    assert len(cut) == 31
+    assert_allclose(cut.root, src.root[15:76:2])
+    (tmp_path / "bad.json").write_text("[]")
+    with pytest.raises(SystemExit):
+        main(["inspect", "bad.json", "--rig-only"])
+    with pytest.raises(SystemExit):
+        main(["generate", "jump_land", "--hold", "inf", "-o", "too_long.json"])
