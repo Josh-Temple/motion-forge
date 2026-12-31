@@ -143,3 +143,94 @@ def test_conditional_export_preserves_previous_motion(tmp_path):
         )
     assert "no_prop_constraint_across_actions" in json.loads(audit.read_text())["warnings"]
     assert source.read_text() == "keep me"
+
+
+def test_velocity_join_endpoints_and_rig_offsets():
+    from motion_forge.timeline import join
+
+    a, b = generate("walk_stop"), generate("run_brake")
+    c = join(a, b, 0.5, travel="velocity")
+    start = len(a) - 30
+    np.testing.assert_allclose(c.root[: start + 2, [0, 2]], a.root[: start + 2, [0, 2]], atol=1e-12)
+    np.testing.assert_allclose(
+        np.diff(c.root[len(a) - 2 :, [0, 2]], axis=0),
+        np.diff(b.root[28:, [0, 2]], axis=0),
+        atol=1e-12,
+    )
+    default = join(a, b, 0.5)
+    np.testing.assert_allclose(c.root[:, 1], default.root[:, 1])
+    np.testing.assert_allclose(c.local, default.local)
+    for key, mask in c.contacts.items():
+        np.testing.assert_array_equal(mask, default.contacts[key])
+    for opts in [{"seconds": 2 / 60, "travel": "velocity"}, {"travel": "magic"}]:
+        with pytest.raises(ValueError):
+            join(a, b, **opts)
+
+
+def test_example_reduces_the_velocity_spike_and_keeps_the_hold():
+    from pathlib import Path
+
+    from jsonschema import validate as schema_validate
+
+    from research.showcase import PLAN, versions
+
+    plan = json.loads(PLAN.read_text("utf-8"))
+    schema_validate(plan, json.loads(Path("docs/plan.schema.json").read_text("utf-8")))
+    base, result, initial, final = versions()
+    assert (len(base), len(result)) == (442, 424)
+    assert final["stills"] == initial["stills"] and not final["warnings"]
+    assert "join 2: short_swing" in initial["warnings"]
+    assert final["joins"][1]["travel"] == "velocity"
+    assert final["joins"][1]["heel_level"]["peak_deg"] < 0.18
+    assert final["decisions"][1]["final"]["velocity_change_max_m_s"] < 2.26
+    assert initial["decisions"][1]["final"]["velocity_change_max_m_s"] > 5.85
+    assert final["quality"]["float_max_m"] < 0.0001
+    assert max(initial["sole_penetration_max_m"], final["sole_penetration_max_m"]) < 1.0e-8
+    np.testing.assert_allclose(
+        load("assets/turn_run.bvh").fk()[0], result.fk()[0], atol=1e-8, rtol=0
+    )
+
+
+def test_rejected_one_frame_gap_and_accepted_alternatives():
+    c, audit = compose(parse("疲れた歩行 → 走って減速"))
+    d = audit["decisions"][0]
+    one = next(r for r in d["trials"] if r["overlap_frames"] == 30 and r["travel"] == "position")
+    assert "short_swing" in one["rejected"]
+    assert any(e["stop"] - e["start"] == 1 for e in one["short_swings"])
+    assert one["metrics"]["local"]["velocity_change_max_m_s"] > 11
+    assert not d["trials"][d["selected"]]["rejected"]
+    assert d["final"]["velocity_change_max_m_s"] < 1.22
+    assert not audit["warnings"]
+    assert c.meta["sequence"]["joins"] == audit["joins"]
+
+
+def test_final_90_pair_screen_and_old_baselines():
+    from research.viewer import read
+
+    initial = read("sequence_pairs_initial")
+    speed = read("sequence_pairs_velocity")
+    final = read("sequence_pairs")
+    assert (len(initial), len(speed), len(final)) == (450, 900, 1586)
+
+    def selected(rows):
+        return {(r["left"], r["right"]): r for r in rows if r["chosen"] == "True"}
+
+    assert len(selected(initial)) == len(selected(speed)) == len(selected(final)) == 90
+    choices = list(selected(final).values())
+    assert sum(r["travel"] == "velocity" for r in choices) == 42
+    assert sum(float(r["leveled_deg"]) > 0 for r in choices) == 13
+    assert sum(bool(r["warnings"]) for r in choices) == 12
+    assert sum(float(r["float_m"]) > 1e-4 for r in choices) == 2
+    assert max(float(r["slide_m_s"]) for r in choices) < 1e-6
+    assert max(float(r["floor_m"]) for r in choices) < 1e-6
+    for r in choices:
+        assert not r["rejected"] and int(r["short_swings"]) == 0
+        if r["selected"] != "0":
+            assert float(r["peak_m_s"]) <= 0.99 * float(r["baseline_m_s"])
+    for a, b in zip(
+        (r for r in initial if r["trial"] == "0"),
+        (r for r in final if r["trial"] == "0"),
+        strict=True,
+    ):
+        assert (a["left"], a["right"]) == (b["left"], b["right"])
+        assert float(a["peak_m_s"]) == pytest.approx(float(b["peak_m_s"]), abs=1e-8)

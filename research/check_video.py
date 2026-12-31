@@ -15,6 +15,7 @@ from motion_forge.render import timed_board
 from .checked import comparison as join_comparison
 from .corpus import CACHE, measured, write_rows
 from .elbows import comparison as elbow_comparison
+from .showcase import comparison as plan_comparison
 from .swing import comparison as swing_comparison
 from .tripod import comparison as tripod_comparison
 
@@ -50,6 +51,8 @@ def verify_board(action, take, media, board, duration):
     w, h = board.size
     score = []
     samples = {0, board.frames // 2, board.frames - 1}
+    if action == "turn_run":
+        samples.update({28, 46, 55, 64})
     if action == "swing":
         samples.update({20, 60, 100})
     with subprocess.Popen(
@@ -106,5 +109,6 @@ if __name__ == "__main__":
     rows.append(verify_board("tripod", "", Path("viewer/media"), tripod_comparison(), 2.4))
     rows.append(verify_board("joins", "", Path("viewer/media"), join_comparison(), 4.0))
     rows.append(verify_board("swing", "", Path("viewer/media"), swing_comparison(), 2.0))
+    rows.append(verify_board("turn_run", "", Path("viewer/media"), plan_comparison(), 2.0))
     write_rows(Path("reports/video.csv"), rows)
     print(sum(r["frames"] for r in rows), "decoded frames")

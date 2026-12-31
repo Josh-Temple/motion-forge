@@ -3,14 +3,14 @@
 import numpy as np
 
 from .authoring import SUPPORTS, Tuning, generate
-from .joining import assess_join, joined, rejection_reasons, source_peaks, transition_warnings
+from .joining import assess_join, rejection_reasons, source_peaks, transition_warnings
 from .kinematics import runs
 from .metrics import norm, quality, transition
 from .recipe import validate
 from .rigging import mirror
-from .rotation import rotate
+from .rotation import angle, between, inv, mul, rotate
 from .support import stabilize
-from .timeline import retime, stride
+from .timeline import join, retime, stride
 
 
 def _author(step, fps):
@@ -88,45 +88,86 @@ def short_swings(clip, start, stop):
     return events
 
 
+def _level_heels(c, start, stop):
+    """Correct only a slight downward heel tilt at a supported toe on our mannequin."""
+    xyz, world = c.fk()
+    local = c.local.copy()
+    count, peak = 0, 0.0
+    for side in ("Left", "Right"):
+        ankle = c.rig.index(side + "Foot")
+        toe = c.rig.index(side + "ToeBase")
+        heel = c.rig.index(side + "Heel")
+        vector = xyz[:, heel] - xyz[:, toe]
+        use = c.contacts[side + "ToeBase"] & (vector[:, 1] < -1e-7) & (vector[:, 1] >= -0.001)
+        use[:start] = False
+        use[stop:] = False
+        if not use.any():
+            continue
+        horizontal = vector[use].copy()
+        horizontal[:, 1] = 0
+        correction = between(vector[use], horizontal)
+        parent = world[use, c.rig.parents[ankle]]
+        target = mul(correction, world[use, ankle])
+        local[use, ankle] = mul(inv(mul(parent, c.rig.rest[ankle])), target)
+        count += int(use.sum())
+        peak = max(peak, float(np.rad2deg(angle(correction)).max()))
+    if not count:
+        return None, None
+    return c.edited("level slight heel tilt at planned support", local=local), dict(
+        joint_samples=count, peak_deg=peak
+    )
+
+
 def _options(prefix, a, b, sizes, stills, hold):
     yaw = _heading(prefix)
     limits = source_peaks(a, b)
-    candidates, records = [], []
+    records = []
+    chosen, best, best_score = 0, None, None
     methods = ("position", "velocity") if len(sizes) > 1 else ("position",)
     for method, n in ((m, n) for m in methods for n in sizes):
         # A hold ends precisely at the first frame of the blend. Its duration
         # therefore does not shrink when different overlap lengths are tried.
         left = _append_still(prefix, hold + n - 1) if hold else prefix
         start, stop = len(left) - n, len(left)
-        out = joined(left, b, n / prefix.fps, yaw=yaw, supports=SUPPORTS, travel=method)
-        out = _lock_stills(out, stills)
-        result = assess_join(out, start, stop, supports=SUPPORTS)
-        warnings = transition_warnings(result, limits)
-        gaps = short_swings(out, start, stop)
-        if gaps:
-            warnings.append("short_swing")
-        reasons = rejection_reasons(records[0]["metrics"], result) + warnings if records else []
-        candidates.append(out)
-        records.append(
-            dict(
-                overlap_frames=n,
-                travel=method,
-                metrics=result,
-                short_swings=gaps,
-                warnings=warnings,
-                rejected=reasons,
+        raw = join(left, b, n / prefix.fps, yaw=yaw, travel=method)
+        variants = [(raw, None)]
+        if len(sizes) > 1:
+            leveled, tilt = _level_heels(raw, start, stop)
+            if leveled is not None:
+                variants.append((leveled, tilt))
+        for clip, tilt in variants:
+            out = stabilize(clip, SUPPORTS, window=(start, stop))
+            out = _lock_stills(out, stills)
+            result = assess_join(out, start, stop, supports=SUPPORTS)
+            warnings = transition_warnings(result, limits)
+            gaps = short_swings(out, start, stop)
+            if gaps:
+                warnings.append("short_swing")
+            reasons = rejection_reasons(records[0]["metrics"], result) + warnings if records else []
+            local = result["local"]
+            floating = local["float_max_m"] is not None and local["float_max_m"] > 1e-4
+            if (
+                floating
+                and records
+                and (records[0]["metrics"]["local"]["float_max_m"] or 0) <= 1e-4
+            ):
+                reasons.append("new_support_float")
+            score = (floating, round(local["velocity_change_max_m_s"], 9), tilt is not None)
+            if not reasons and (best_score is None or score < best_score):
+                chosen, best, best_score = len(records), out, score
+            records.append(
+                dict(
+                    overlap_frames=n,
+                    travel=method,
+                    heel_level=tilt,
+                    metrics=result,
+                    short_swings=gaps,
+                    warnings=warnings,
+                    rejected=reasons,
+                )
             )
-        )
-    chosen = min(
-        (i for i, r in enumerate(records) if not r["rejected"]),
-        key=lambda i: records[i]["metrics"]["local"]["velocity_change_max_m_s"],
-    )
-    return candidates[chosen], dict(
-        yaw_rad=yaw,
-        source_peaks=limits,
-        selected=chosen,
-        changed=bool(chosen),
-        trials=records,
+    return best, dict(
+        yaw_rad=yaw, source_peaks=limits, selected=chosen, changed=bool(chosen), trials=records
     )
 
 
@@ -196,6 +237,7 @@ def _assemble(plan, clips):
                 stop=d["final"]["stop"],
                 yaw_rad=d["yaw_rad"],
                 travel=d["trials"][d["selected"]]["travel"],
+                heel_level=d["trials"][d["selected"]]["heel_level"],
             )
             for d in decisions
         ],

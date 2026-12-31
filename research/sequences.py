@@ -31,6 +31,8 @@ def run(fps=60):
                 **row,
                 trial=i,
                 travel=r["travel"],
+                leveled_samples=(r["heel_level"] or {}).get("joint_samples", 0),
+                leveled_deg=(r["heel_level"] or {}).get("peak_deg", 0),
                 short_swings=len(r["short_swings"]),
                 distance_m=metrics["whole"]["root_planar_path_m"],
                 chosen=i == d["selected"],
