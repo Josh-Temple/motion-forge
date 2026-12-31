@@ -114,7 +114,7 @@ motion-forge report .local/offset.json --gait Left0Tip Left1Tip Left2Tip Right0T
 python examples/robot_exchange.py .local/handoff
 ```
 
-[Blender Python・GLB 書出し・asset-forge とのファイル交換・MuJoCo](docs/INTEGRATION.md) に例がある。Blender がある環境では `python -m research.library .local/motion-forge.blend` で 11 本を 1 リグにまとめ、再読検査できる。任意階層の FK と BVH を共通化し、人体固有の生成器・計測・描画はアダプターに分離した。四脚と六脚は機構の例。動物らしさの判定、実機制御、外部の asset-forge との接続、自然言語の解釈、FBX と glTF の直接入出力は未検証または未実装。
+[Blender Python・GLB 書出し・asset-forge とのファイル交換・MuJoCo](docs/INTEGRATION.md) に例がある。Blender がある環境では `python -m research.library .local/motion-forge.blend` で 11 本を 1 リグにまとめ、再読検査できる。別の出力名で `--swing` を加えると、遊脚を補正した 6 本と、補正前後で共通の比較マーカーを含む [17 アクション版](docs/INTEGRATION.md#遊脚補正を含む-17-アクション版) を作れる。任意階層の FK と BVH を共通化し、人体固有の生成器・計測・描画はアダプターに分離した。四脚と六脚は機構の例。動物らしさの判定、実機制御、外部の asset-forge との接続、自然言語の解釈、FBX と glTF の直接入出力は未検証または未実装。
 
 ## 検査と追試
 

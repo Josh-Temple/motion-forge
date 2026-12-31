@@ -1,6 +1,7 @@
-"""Native action library for the 11 compatible Motion Forge BVHs. Run via research.library."""
+"""Native action library for compatible Motion Forge BVHs. Run via research.library."""
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -22,7 +23,7 @@ def signature(obj):
     ]
 
 
-def create(paths, output):
+def create(paths, output, marks):
     if output.exists() or output.suffix.lower() != ".blend":
         raise ValueError("specify a new .blend file")
     if bpy.data.filepath or "--factory-startup" not in sys.argv:
@@ -35,6 +36,9 @@ def create(paths, output):
     notes.write("Motion Forge / Phase 01\n60 fps / metres / Blender Z up\n\n")
     notes.write("Select the rig and choose an action in the Action Editor.\n")
     notes.write("Set the scene end to the last frame below for looping.\n\n")
+    if marks:
+        notes.write("Actions ending in _swing are edited versions of the matching base action.\n")
+        notes.write("Each pair marks the same frame of greatest joint displacement.\n\n")
     for i, path in enumerate(paths, 1):
         obj = import_motion(path)
         if scene.render.fps != 60 or abs(scene.render.fps_base - 1) > 1e-6:
@@ -46,6 +50,10 @@ def create(paths, output):
         action.frame_start = scene.frame_start
         action.frame_end = scene.frame_end
         notes.write(f"{action.name:24s}  1 to {scene.frame_end}\n")
+        if path.stem in marks:
+            frame, joint = marks[path.stem]["frame"], marks[path.stem]["joint"]
+            action.pose_markers.new(f"Peak edit {joint}").frame = frame
+            notes.write(f"    Peak edit at frame {frame} / {joint}\n")
         if rig is None:
             rig = obj
         else:
@@ -78,7 +86,7 @@ def create(paths, output):
         raise RuntimeError("failed to save the library")
 
 
-def verify(paths, directory):
+def verify(paths, directory, marks):
     if len(bpy.data.objects) != 1 or len(bpy.data.actions) != len(paths):
         raise ValueError("unexpected library contents")
     obj = bpy.data.objects["Motion Forge"]
@@ -91,6 +99,10 @@ def verify(paths, directory):
         action = bpy.data.actions[f"{i:02} {path.stem}"]
         if not action.use_fake_user or not action.use_frame_range or action.frame_start != 1:
             raise ValueError("missing action retention or timeline")
+        if path.stem in marks:
+            peak = marks[path.stem]
+            if action.pose_markers["Peak edit " + peak["joint"]].frame != peak["frame"]:
+                raise ValueError("missing or shifted action marker")
         obj.animation_data.action = action
         scene.frame_end = int(action.frame_end)
         audit(obj, directory / (path.stem + ".json"))
@@ -103,9 +115,11 @@ if __name__ == "__main__":
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--blend", type=Path)
     group.add_argument("--audit", type=Path)
+    parser.add_argument("--marks", type=Path)
     parser.add_argument("bvhs", type=Path, nargs="+")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
+    marks = json.loads(args.marks.read_text()) if args.marks else {}
     if args.blend:
-        create(args.bvhs, args.blend)
+        create(args.bvhs, args.blend, marks)
     else:
-        verify(args.bvhs, args.audit)
+        verify(args.bvhs, args.audit, marks)
