@@ -53,7 +53,7 @@ python -m research.viewer --portable ../motion-forge.html --review ../motion-for
 python -m research.reel .local/ten-actions.mp4
 ```
 
-`research.reel` では 10 動作を表の順に連結した 29.1 秒の無音 MP4 を作る。再圧縮せず、動作別の章と出典を付け、元の 873 フレームと照合する。FFmpeg、ffprobe と一時的なシンボリックリンクを利用できる環境で、新しいファイル名を指定する。
+`research.reel` では 10 動作を表の順に連結した 29.1 秒の無音 MP4 を作る。再圧縮せず、動作別の章と出典を付け、元の 873 フレームと照合する。FFmpeg と ffprobe を利用できる環境で、新しいファイル名を指定する。
 
 検索は同梱の索引を使い、データを取得しない。正本は [共通形式の JSON](docs/FORMAT.md)。m・Y 上・正面 +Z・局所四元数 xyzw。BVH には接地マスク、ライセンス、編集履歴を格納できないため JSON を併存させる。外部 BVH を cm から読むときは `--scale 0.01`、Z 上・正面 −Y は `--z-up` を指定する。
 
@@ -88,17 +88,16 @@ motion-forge report assets/walk_stop.bvh --human --markers LeftToeBase RightToeB
 
 ```sh
 motion-forge generate notice_turn -o .local/turn.json
-motion-forge match .local/walk.json .local/turn.json --overlap 0.30 --max-head 0.20 -o .local/candidate.json
-motion-forge join .local/walk.json .local/turn.json --overlap 0.30 \
-  --stabilize LeftUpLeg LeftLeg LeftFoot LeftToeBase LeftHeel LeftToeBase__end \
-  --stabilize RightUpLeg RightLeg RightFoot RightToeBase RightHeel RightToeBase__end \
-  -o .local/joined.json
+motion-forge match .local/walk.json .local/turn.json --overlap 0.30 --max-head 0.20 --checked --mannequin -o .local/candidate.json
+motion-forge join .local/walk.json .local/turn.json --overlap 0.30 --mannequin -o .local/joined.json
 motion-forge report .local/joined.json --human --transition 151 169 -o .local/join-report.json
 motion-forge render .local/joined.json --human --view oblique -o .local/joined.mp4
 python examples/carry_sequence.py --video --output .local/sequence
 ```
 
 同じ骨格と FPS が必要。上の例は先頭 169 標本の末尾 18 標本を重ねる。接続候補の提案は自動適用しない。2 本のときに限り、`--trim-tail` と `--skip-head` で各端の短縮標本数を選べる。異なる動作を同じボードに描画するときは長さをそろえる。視点は front / side / oblique、3 視点の all と真上からの top。
+
+`match --checked` は無短縮と短縮後の実際の接続を比較する。`--mannequin` は自作人型の両脚を補正する指定。短縮候補を勧めるときだけ status が suggest_trim になる。無短縮にも注意点があれば baseline_warnings が残る。条件を満たしても動作の冒頭が欠けないかを映像で確認する。[75 条件と検査方法](research/TRANSITIONS.md) · [短縮前後の 2 例](viewer/media/joins.mp4)
 
 ### 骨格を差し替える
 

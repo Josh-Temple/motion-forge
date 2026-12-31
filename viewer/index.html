@@ -90,9 +90,10 @@ thead{background:#dde7e2}
 #notes p{margin:4px 0}
 footer{padding:0 0 24px}
 footer summary{min-height:48px}
-#sample,#arms,#legs{width:min(100%,780px);display:block;aspect-ratio:22/19;background:var(--paper);margin:0 auto 12px;border-radius:10px}
+#sample,#arms,#legs,#stitched{width:min(100%,780px);display:block;aspect-ratio:22/19;background:var(--paper);margin:0 auto 12px;border-radius:10px}
 #arms{aspect-ratio:4/3}
 #legs{aspect-ratio:3/2}
+#stitched{aspect-ratio:440/381}
 [hidden]{display:none!important}
 @media(max-width:1080px){main{grid-template-columns:198px minmax(0,1fr);gap:18px}.group button{padding-inline:10px}#list button{font-size:13px;padding-inline:6px;grid-template-columns:21px 1fr 14px}}
 @media(max-width:900px){
@@ -179,6 +180,13 @@ footer summary{min-height:48px}
 <video id="sample" muted playsinline controls loop preload="none" aria-label="合成例の補正前と補正後"></video>
 <p>把持を想定した時刻から両手首の間隔を 43.2 cm に保つ設定です。物体の重さや指の接触は再現していません。<a id="download-sample" download="sequence.mp4">合成例の MP4 ↓</a></p>
 </details>
+<details id="joins">
+<summary>接続の検証　次の動作の冒頭を残すか</summary>
+<p>左は全体を使い、右は後続の冒頭を一部省略。いずれも自作動作を 30 標本重ね、接地を補正しました。上から正面・側面・斜め。2 秒で別の例に切り替わります。</p>
+<video id="stitched" muted playsinline controls loop preload="none" aria-label="接続の比較、前半は拾うから運搬へ、後半は立て直しから疲労歩行へ"></video>
+<p><b>0〜2 秒　拾う → 運ぶ</b>　右は 22 標本を省略。踏み出す脚が変わり、関節の最大速度変化が増えたため棄却しました。</p>
+<p><b>2〜4 秒　立て直し → 疲れた歩行</b>　右は 42 標本を省略し、速度変化が減った案です。回復の一歩がどう見えるかを比べてください。<a id="download-stitched" download="joins.mp4">接続の比較 MP4 ↓</a></p>
+</details>
 <details id="elbows">
 <summary>走行停止の追加比較　肘の曲げと遅れ</summary>
 <p>すべて自作。左が走行停止の B、中央は走るときの腕振りに合わせて肘を最大 40° 余分に曲げる案、右はさらに肘の動きだけを 0.10 秒遅らせた案です。上から正面・側面・斜め。</p>
@@ -228,7 +236,7 @@ function heading(){
   el("current").value=index;
   [...el("list").children].forEach((b,i)=>pressed(b,i===index));
   const masked = el("mask").checked;
-  for (const id of ["observations","movie","stamp","metrics","sequence","elbows","tripod"]) {
+  for (const id of ["observations","movie","stamp","metrics","sequence","joins","elbows","tripod"]) {
     el(id).hidden=masked;
   }
   if(masked) extras.forEach(v=>v.pause());
@@ -354,7 +362,7 @@ el("back").onclick=()=>step(-1);
 el("repeat").onclick=()=>{movie.loop=!movie.loop;pressed(el("repeat"),movie.loop)};
 el("rate").onchange=e=>movie.playbackRate=Number(e.target.value);
 el("seek").oninput=e=>seek(Number(e.target.value));
-const extras = [el("sample"),el("arms"),el("legs")];
+const extras = [el("sample"),el("arms"),el("legs"),el("stitched")];
 movie.onplay=()=>{extras.forEach(v=>v.pause());playback();pump()};
 function comparison(id, video) {
   const section=el(id);
@@ -383,6 +391,7 @@ function comparison(id, video) {
 comparison("sequence",el("sample"));
 comparison("elbows",el("arms"));
 comparison("tripod",el("legs"));
+comparison("joins",el("stitched"));
 movie.onpause=()=>{playback();drawTime()};
 movie.onseeked=drawTime;
 movie.onerror=()=>el("error").hidden=false;

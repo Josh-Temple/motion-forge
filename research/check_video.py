@@ -12,6 +12,7 @@ from motion_forge.authoring import generate
 from motion_forge.catalog import search
 from motion_forge.render import timed_board
 
+from .checked import comparison as join_comparison
 from .corpus import CACHE, measured, write_rows
 from .elbows import comparison as elbow_comparison
 from .tripod import comparison as tripod_comparison
@@ -100,5 +101,6 @@ if __name__ == "__main__":
     )
     rows.append(verify_board("elbows", "", Path("viewer/media"), elbow_comparison(), 2.2))
     rows.append(verify_board("tripod", "", Path("viewer/media"), tripod_comparison(), 2.4))
+    rows.append(verify_board("joins", "", Path("viewer/media"), join_comparison(), 4.0))
     write_rows(Path("reports/video.csv"), rows)
     print(sum(r["frames"] for r in rows), "decoded frames")

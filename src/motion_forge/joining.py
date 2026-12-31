@@ -67,6 +67,30 @@ def _reasons(base, proposed):
     return rejected
 
 
+_PEAK_KEYS = ("velocity_change_max_m_s", "angle_step_max_deg", "root_accel_peak_m_s2")
+
+
+def _source_peaks(a, b):
+    inputs = [transition(c, 0, len(c)) for c in (a, b)]
+    return {
+        key: max(row[key] for row in inputs)
+        if all(row[key] is not None for row in inputs)
+        else None
+        for key in _PEAK_KEYS
+    }
+
+
+def _warnings(after, source_peaks):
+    region = after["local"]
+    issues = []
+    if region["stop"] - region["start"] < 3:
+        issues.append("short_overlap")
+    for key, peak in source_peaks.items():
+        if peak is None or region[key] is None or region[key] > 1.25 * peak + 1e-7:
+            issues.append("source_limit." + key)
+    return issues
+
+
 def checked_match(
     a, b, seconds=0.3, *, head=0.0, tail=0.0, yaw=0.0, joints=None, supports=(), floor=0.0
 ):
@@ -84,12 +108,14 @@ def checked_match(
     plan = match_overlap(a, b, seconds, head=head, tail=tail, yaw=yaw, joints=joints)
     x, y = plan["tail_frames"], plan["head_frames"]
     base = _after(a, b, seconds, yaw, floor, supports)
+    peaks = _source_peaks(a, b)
+    base_warnings = _warnings(base, peaks)
     other = None
     rejected = []
     status = "no_trim"
     if x or y:
         other = _after(a.crop(0, len(a) - x), b.crop(y, len(b)), seconds, yaw, floor, supports)
-        rejected = _reasons(base, other)
+        rejected = _reasons(base, other) + _warnings(other, peaks)
         if a.contacts.keys() != b.contacts.keys():
             rejected.append("different_contact_markers")
         status = "keep_full" if rejected else "suggest_trim"
@@ -104,6 +130,8 @@ def checked_match(
         support_markers=sorted(a.contacts.keys() & b.contacts.keys()),
         stabilization=[asdict(s) for s in supports],
         proposal=plan,
+        source_peaks=peaks,
+        baseline_warnings=base_warnings,
         baseline=base,
         candidate=other,
         rejected=rejected,

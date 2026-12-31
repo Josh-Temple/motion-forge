@@ -71,6 +71,8 @@ python -m research.ratings ../responses/*.json
 
 ## 接続候補と連続動作
 
+[接続が仕上がってからの検査](TRANSITIONS.md) では、CLI の `match --checked` を使った短縮案の採否と、15 組の 75 条件を確認できる。比較動画の左が無短縮、右が元の短縮候補。最初の 2 秒と次の 2 秒は別の動作である。
+
 - [alignment.csv](../reports/alignment.csv) は上記と同じ 25 条件で、後半クリップの先頭を最大 0.8 秒短縮できる場合の候補を選び、stabilize 後の実際の検査値を記録した。コストは重なりの中点で水平位置をそろえ、世界位置の二乗距離平均＋0.1² × 世界速度の二乗距離平均＋0.08² × 共通支持マスク不一致率の平方根。単位 m。0.1 秒、0.08 m は探索時の仮重み。共通のマスクがない場合は第 3 項を省き、contact_mismatch は null。片側の余白まで含めた速度の急変や、動作の意味を最適化するものではない。
 - `python examples/carry_sequence.py --video --output .local/sequence > reports/sequence.json` で自作合成例を再生成。BVH は assets/、MP4 は viewer/media/ にコピーしてから映像・Blender の全数検査を行う。単体 HTML にはこの動画も含む。合成例の比較は 2 列。実測 10 例の 3 列比較とは分ける。
 
@@ -111,7 +113,7 @@ robots の `--cache` は unitree_g1 と unitree_go2 サブディレクトリの�
 
 ## 多脚の歩行周期・支持の比較
 
-[六脚歩行の位相と支持の検査](GAIT.md) に歩行記録 1 例と、原本不要の手続き生成 60 条件を分けて記録した。動画 13 本を再生成するときは、`python -m research.tripod --video viewer/media/tripod.mp4` も実行してから `research.check_video` で照合する。
+[六脚歩行の位相と支持の検査](GAIT.md) に歩行記録 1 例と、原本不要の手続き生成 60 条件を分けて記録した。動画 14 本を再生成するときは、`python -m research.tripod --video viewer/media/tripod.mp4` と `python -m research.checked --video viewer/media/joins.mp4` も実行してから `research.check_video` で照合する。
 
 ## 編集結果と実測範囲の照合
 

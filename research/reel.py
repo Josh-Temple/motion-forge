@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import shutil
 import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -120,7 +121,7 @@ def package(path, media=Path("viewer/media")):
         ):
             # Safe, local filenames for the FFmpeg concat demuxer.
             local = folder / f"{i}.mp4"
-            local.symlink_to(original.resolve(strict=True))
+            shutil.copyfile(original, local)
             tracks.append("file " + local.name)
             size = round(seconds * 30)
             metadata += [

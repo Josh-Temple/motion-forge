@@ -118,10 +118,16 @@ def inspect(page, width, data):
     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
     page.click("#sequence summary")
     page.wait_for_function("el('sample').paused")
+    page.click("#joins summary")
+    page.wait_for_function("el('stitched').hasAttribute('src')")
+    page.evaluate("el('stitched').play()")
+    page.wait_for_function("el('stitched').currentTime>0.05")
+    assert abs(page.evaluate("el('stitched').duration") - 4.0) < 0.001
+    assert page.locator("#download-stitched").get_attribute("href")
     page.click("#elbows summary")
     page.wait_for_function("el('arms').hasAttribute('src')")
     page.evaluate("el('arms').play()")
-    page.wait_for_function("el('arms').currentTime>0.05")
+    page.wait_for_function("el('arms').currentTime>0.05 && el('stitched').paused")
     assert abs(page.evaluate("el('arms').duration") - 66 / 30) < 0.001
     assert page.locator("#download-arms").get_attribute("download") == "elbows.mp4"
     assert page.locator("#download-arms").get_attribute("href")
@@ -136,7 +142,7 @@ def inspect(page, width, data):
     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
     page.check("#mask")
     page.wait_for_function("el('legs').paused")
-    for hidden in ("#metrics", "#stamp", "#elbows", "#sequence", "#tripod"):
+    for hidden in ("#metrics", "#stamp", "#elbows", "#sequence", "#tripod", "#joins"):
         assert page.is_hidden(hidden)
 
 

@@ -135,7 +135,15 @@ def package(path=None, *, review=False):
             r["id"]: "data:video/mp4;base64,"
             + base64.b64encode((out / "media" / (r["id"] + ".mp4")).read_bytes()).decode("ascii")
             for r in (
-                data if review else [*data, {"id": "sequence"}, {"id": "elbows"}, {"id": "tripod"}]
+                data
+                if review
+                else [
+                    *data,
+                    {"id": "sequence"},
+                    {"id": "elbows"},
+                    {"id": "tripod"},
+                    {"id": "joins"},
+                ]
             )
         }
         template = "review.html" if review else "index.html"
