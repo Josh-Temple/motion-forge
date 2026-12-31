@@ -63,3 +63,15 @@ python -m research.blind .local/final --final
 [第 2 修正](../reports/iteration2.csv) の設定から 1 因子ずつ変えた [30 条件](../reports/calibration.csv)。paired_candidate は前版と上下を伏せて比較した案、selected は結果を検討した後の採用値。単位や設定は [生成器](../src/motion_forge/authoring.py) の Tuning を参照。estimated_landing_drop は実測と同じ検出器で最長無支持区間後の沈み込みを調べた値。跳躍以外では離着地の物理的な意味を仮定しない。hand_leg_min は同側の手首・手先から大腿・下腿の軸への最短距離。腕振りの指標は diagnostics と同じ。調整用に見た系列を外部検証データとして扱わない。
 
 blind はラベルを含まない 12 時点×3 視点の画像列を作る。上の第 1 コマンドで計測後、第 2 コマンドで候補と前版、第 3 コマンドで公開 A/B と同一入力の対照を再現する。採点者はスクリプト・ファイルの対応や結果表を見る前に画像番号ごとに所見を記入する。
+
+## 任意の機構検査
+
+[追加資料の条件](../docs/SOURCES.md) を確認後、測定時と同じ版の MuJoCo を使う場合の手順。最初の取得だけ `--fetch` を付ける。既存ファイルはハッシュ照合する。
+
+```sh
+python -m pip install -e '.[robotics]' 'mujoco==3.17.0'
+python -m research.robots --fetch > reports/menagerie.json
+python -m research.check_fly --fetch > reports/flybody.json
+```
+
+robots の `--cache` は unitree_g1 と unitree_go2 サブディレクトリの親、check_fly の `--input` は fruitfly.xml のパス。固定した公開 XML のみを取得。可視化アセットと実機用のファイルはダウンロードしない。座標変換と条件は [連携例](../docs/INTEGRATION.md) を参照。

@@ -41,3 +41,15 @@
 |[HuMBLE](https://arxiv.org/abs/2610.10489) / [HOLD 処理記録](https://github.com/rai-opensource/hold/blob/main/docs/process.md)|処理記録で足裏推定、箱の寸法推定、縮尺と時間の関係を確認。論文本文未確認|足先一点から足裏全体の識別へ発展させる。推定点をセンサー実測と呼ばない|
 
 資料の横断照合には [Shi の目録](https://github.com/Shimingyi/awesome-animation-datasets) と [DTMR](https://github.com/nicolejrkim/DTMR) も参照。上記は出典の記述と本プロジェクトの採用判断であり法的助言ではない。公開リポジトリにあることだけでは利用許諾としない。
+
+## 骨格の互換性検査に用いた追加資料
+
+モデルの定義だけを使用した。運動系列は Motion Forge で作成した。モデルの XML、メッシュ、変換した関節列を同梱しない。
+
+|対象・取得方法|規模・単位・内容|商用 / 改変 / 再配布 と条件|
+|---|---|---|
+|[Unitree G1](https://github.com/google-deepmind/mujoco_menagerie/tree/75baad4273c9baa79bbafd158a96098831a96b3a/unitree_g1) の g1.xml|人型 30 リンク＋浮遊根の自由度と 29 回転軸、m。足裏球 8 点。固定 FPS なし|Unitree Robotics [BSD-3-Clause](https://github.com/google-deepmind/mujoco_menagerie/blob/75baad4273c9baa79bbafd158a96098831a96b3a/unitree_g1/LICENSE) **○ / ○ / ○**、表示・免責文・推奨への名称利用禁止を維持|
+|[Unitree Go2](https://github.com/google-deepmind/mujoco_menagerie/tree/75baad4273c9baa79bbafd158a96098831a96b3a/unitree_go2) の go2.xml|四脚 13 リンク＋浮遊根の自由度と 12 回転軸、m。足球 4 点。固定 FPS なし|Unitree Robotics [BSD-3-Clause](https://github.com/google-deepmind/mujoco_menagerie/blob/75baad4273c9baa79bbafd158a96098831a96b3a/unitree_go2/LICENSE) **○ / ○ / ○**、上記と同じ。著作権表示は個別に異なる|
+|[Vaxenburg et al., Nature 2025, FlyBody](https://doi.org/10.1038/s41586-025-09029-4) の [fruitfly.xml](https://github.com/TuragaLab/flybody/blob/d015e9bfe441bd90ae431bac24c55cb74bdbce26/flybody/fruitfly/assets/fruitfly.xml)|ショウジョウバエ 67 リンク、102 回転軸、うち脚 66、浮遊根。固定 FPS なし。[cm 系の単位](https://github.com/TuragaLab/flybody/blob/d015e9bfe441bd90ae431bac24c55cb74bdbce26/flybody/tasks/constants.py#L12-L21)。筋・映像・行動データは使っていない|本体 [Apache-2.0](https://github.com/TuragaLab/flybody/blob/d015e9bfe441bd90ae431bac24c55cb74bdbce26/LICENSE) **○ / ○ / ○**。ライセンス・著作権等の表示、変更表示、該当 NOTICE などを維持。リンク先の追加データには適用を仮定しない|
+
+関連する [FlyGym の抽出記録](https://github.com/NeLy-EPFL/flygym/blob/a63dc91a7ce432452e6521c2f3dcc1a7c2c7c6bc/src/flygym_demo/complex_terrain/assets/single_steps_flybody.meta.json) は前・中・後脚を 200 位相に標本化し、各脚の 7 自由度を記載。シミュレーションの時間刻み、周期の標本数、ビデオの撮影 FPS を区別する。今回の FlyBody 試験ではこの軌道を利用しない。
