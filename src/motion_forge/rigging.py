@@ -52,9 +52,12 @@ def retarget(clip, target, mapping, *, scale=1.0):
         or not 0 < scale < np.inf
     ):
         raise ValueError("map root to root, one-to-one, with positive scale")
-    if set(mapping) & set(src.ends) or set(mapping.values()) & set(target.ends):
-        raise ValueError("do not map end sites as driven joints")
-    ids = {target.index(v): src.index(k) for k, v in mapping.items()}
+    ids = {}
+    for k, v in mapping.items():
+        i, j = src.index(k), target.index(v)
+        # End-site correspondences transfer masks, never a joint orientation.
+        if k not in src.ends and v not in target.ends:
+            ids[j] = i
     rest_src = Clip.still(src).fk()[1][0]
     rest_target = Clip.still(target).fk()[1][0]
     animated = clip.fk()[1]

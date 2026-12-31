@@ -713,7 +713,9 @@ class Score:
                 # Briefly rest the hands on the thighs. Blend out before rising.
                 target = c.fk()[0][:, rig.index(side + "Leg")] + [sign * 0.028, 0.065, -0.127]
                 arm = Limb(side + "Arm", side + "ForeArm", side + "Hand")
-                rest = solve_two_bone(c, arm, target, pole=[sign * 0.45, -0.6, -1])
+                rest = solve_two_bone(
+                    c, arm, target, pole=[sign * 0.45, -0.6, -1], tip_world=orientation(0, -90)
+                )
                 weight = smooth((self.t - 1.05) / 0.409) * (1 - smooth((self.t - 1.947) / 0.338))
                 c.local = mix(c.local, rest.local, weight[:, None])
             if sign in self.hands:

@@ -92,7 +92,7 @@ def _run(args):
         if op == "render":
             views = tuple(VIEWS) if args.view == "all" else (args.view,)
             board = timed_board(clips, views, cell=tuple(args.cell), fps=args.fps, human=args.human)
-            return video(board, args.output, fps=args.fps)
+            return video(board, args.output)
         if len(clips) < 2:
             raise ValueError("join takes at least two inputs")
         c = clips[0]

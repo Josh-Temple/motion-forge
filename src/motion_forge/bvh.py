@@ -28,6 +28,14 @@ class _Hierarchy:
         self.pop("HIERARCHY")
         self.pop("ROOT")
         self.joint(-1)
+        # Allocate synthetic names only after all actual names are known.
+        for i, name in enumerate(self.names):
+            if name is None:
+                candidate = self.names[self.parents[i]] + "__end"
+                while candidate in self.names:
+                    candidate += "_"
+                self.names[i] = candidate
+                self.ends.append(candidate)
         if self.tokens:
             raise ValueError("unexpected hierarchy tokens")
 
@@ -42,10 +50,7 @@ class _Hierarchy:
     def joint(self, parent, end=False):
         i = len(self.names)
         if end:
-            name = self.names[parent] + "__end"
-            while name in self.names:
-                name += "_"
-            self.ends.append(name)
+            name = None
             self.pop("{")
         else:
             words = []

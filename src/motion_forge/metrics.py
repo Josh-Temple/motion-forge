@@ -184,7 +184,7 @@ def human_features(clip, floor=0.0):
     air = runs(~np.any(list(clip.contacts.values()), axis=0)) if clip.contacts else []
     flight = [(a, b) for a, b in air if a and b < len(clip)]
     takeoff = landing = dip = settle = None
-    flight_s = 0.0
+    flight_s = 0.0 if clip.contacts else None
     if flight:
         a, b = max(flight, key=lambda w: w[1] - w[0])
         flight_s = float((b - a) / clip.fps)
@@ -213,3 +213,12 @@ def human_features(clip, floor=0.0):
         pre_dip_m=dip,
         post_contact_drop_m=settle,
     )
+
+
+def point_segment_distance(point, a, b):
+    """Distance to a finite segment. This is not a mesh collision test."""
+    ab = b - a
+    param = ((point - a) * ab).sum(-1, keepdims=True) / np.maximum(
+        1e-20, (ab * ab).sum(-1, keepdims=True)
+    )
+    return norm(point - a - np.clip(param, 0, 1) * ab)

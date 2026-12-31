@@ -78,7 +78,8 @@ def project(points, view):
 class Board:
     """One column per clip, one row per view. No per-track recentering."""
 
-    def __init__(self, figures, views, cell=(400, 300)):
+    def __init__(self, figures, views, cell=(400, 300), *, fps=30):
+        self.fps = fps
         self.figures, self.views, self.cell = figures, views, cell
         self.frames = len(figures[0].points)
         if any(len(f.points) != self.frames for f in figures):
@@ -133,10 +134,10 @@ def timed_board(clips, views=tuple(VIEWS), cell=(400, 300), fps=30, human=False)
         raise ValueError("durations must agree; no implicit time warping")
     # Render a half-open interval, plus the terminal sample for a still clip.
     times = np.arange(max(1, int(np.ceil(duration * fps - 1e-8)))) / fps
-    return Board([wire(sample(c, times, fps), human) for c in clips], views, cell)
+    return Board([wire(sample(c, times, fps), human) for c in clips], views, cell, fps=fps)
 
 
-def video(board, path, *, fps=30):
+def video(board, path):
     """Silent H.264. Encode to a temporary sibling to avoid leaving broken files."""
     import tempfile
 
@@ -159,7 +160,7 @@ def video(board, path, *, fps=30):
             "-s",
             f"{width}x{height}",
             "-r",
-            str(fps),
+            str(board.fps),
             "-i",
             "pipe:0",
             "-an",

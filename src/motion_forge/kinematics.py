@@ -136,7 +136,7 @@ def plant(clip, limb, *, marker=None, floor=0.0, fade=0.08, pole=None):
         raise ValueError("plant needs a tip/descendant mask and nonnegative fade")
     mask = clip.contacts[marker]
     if not mask.any():
-        return clip
+        return clip.edited(f"plant {marker} no contacts")
     p, q = clip.fk()
     correction = np.zeros_like(p[:, i])
     for lo, hi in runs(mask):
@@ -164,7 +164,13 @@ def plant(clip, limb, *, marker=None, floor=0.0, fade=0.08, pole=None):
         chord = unit(p[:, tip] - p[:, a], unit(limb.pole))
         ab = p[:, b] - p[:, a]
         pole = unit(ab - chord * (ab * chord).sum(-1, keepdims=True), unit(limb.pole))
-    result = solve_two_bone(clip, limb, p[:, tip] + correction, pole=pole, tip_world=q[:, tip])
+    result = solve_two_bone(
+        clip,
+        limb,
+        p[:, tip] + correction,
+        pole=pole,
+        tip_world=None if limb.tip in clip.rig.ends else q[:, tip],
+    )
     untouched = np.linalg.norm(correction, axis=-1) < EPS
     result.local[untouched] = clip.local[untouched]
     return result.edited(f"plant {marker} floor={floor} fade={fade}")

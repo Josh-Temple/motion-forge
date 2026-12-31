@@ -112,3 +112,18 @@ def test_rotation_edge_cases():
     assert_allclose(rotate(q, a), -a)
     assert_allclose(mix(q, -q, 0.4), q)
     assert_allclose(mix(q, q, 0.3), q)
+
+
+def test_dict_does_not_expose_coordinate_contract():
+    obj = loads(TEXT).to_dict()
+    obj["space"]["up"] = "+Z"
+    with pytest.raises(ValueError):
+        Clip.from_dict(obj)
+    assert loads(TEXT).to_dict()["space"]["up"] == "+Y"
+
+
+def test_end_names_do_not_collide_with_later_joints():
+    rig = Rig(["root", "a", "marker", "a__end"], [-1, 0, 1, 0], np.ones((4, 3)), ends=["marker"])
+    back = loads(dumps(Clip.still(rig)))
+    assert back.rig.names == ("root", "a", "a__end_", "a__end")
+    assert back.rig.ends == ("a__end_",)

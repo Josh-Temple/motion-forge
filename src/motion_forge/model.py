@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from copy import deepcopy
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
@@ -15,7 +16,7 @@ SPACE = dict(handedness="right", up="+Y", forward="+Z", length="m", rotation="xy
 
 
 def _floats(value, shape):
-    a = np.asarray(value, dtype=float)
+    a = np.array(value, dtype=float, copy=True)
     if a.shape != shape or not np.all(np.isfinite(a)):
         raise ValueError(f"expected finite {shape}, received {a.shape}")
     return a
@@ -97,12 +98,15 @@ class Clip:
             or not (0 < self.fps < np.inf)
         ):
             raise ValueError("fps must be positive and finite")
+        self.rig = deepcopy(self.rig)
+        self.sources = deepcopy(self.sources)
+        self.meta = deepcopy(self.meta)
         f, n = len(self), len(self.rig)
         if not f:
             raise ValueError("empty clip")
         self.local = _rotations(self.local, (f, n))
         self.translations = _floats(self.translations, (f, n, 3))
-        self.contacts = {k: np.asarray(v) for k, v in self.contacts.items()}
+        self.contacts = {k: np.array(v, copy=True) for k, v in self.contacts.items()}
         for name, track in self.contacts.items():
             if name not in self.rig.names or track.shape != (f,) or track.dtype != bool:
                 raise ValueError(f"invalid contact mask for {name}")
@@ -168,14 +172,14 @@ class Clip:
     def to_dict(self):
         return dict(
             version=VERSION,
-            space=SPACE,
+            space=SPACE.copy(),
             rig=self.rig.to_dict(),
             fps=self.fps,
             local=self.local.tolist(),
             translations=self.translations.tolist(),
             contacts={k: v.tolist() for k, v in self.contacts.items()},
-            sources=self.sources,
-            meta=self.meta,
+            sources=deepcopy(self.sources),
+            meta=deepcopy(self.meta),
         )
 
     @classmethod

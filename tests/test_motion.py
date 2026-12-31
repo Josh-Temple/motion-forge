@@ -130,3 +130,35 @@ def test_reject_invalid_operations():
     ]:
         with pytest.raises(ValueError):
             call()
+
+
+def test_end_site_contact_ik_and_mapping():
+    c = demo()
+    c.rig = replace(c.rig, ends=("pad",))
+    mapped = retarget(c, c.rig, {k: k for k in c.rig.names})
+    assert_allclose(mapped.contacts["pad"], c.contacts["pad"])
+    d = plant(c, Limb("knee", "ankle", "pad"), floor=-0.18)
+    assert_allclose(d.fk()[0][:20, 4, 1], -0.18, atol=1e-8)
+
+
+def test_derived_edit_has_independent_arrays_and_provenance():
+    c = demo()
+    c.sources = [{"id": "input", "nested": {"x": 1}}]
+    c.meta = {"labels": ["first"]}
+    d = aim(c, "body", c.root + [1, 0, 1])
+    d.translations[0, 0, 0] += 1
+    d.contacts["pad"][0] = False
+    d.sources[0]["nested"]["x"] = 9
+    d.meta["labels"].append("added")
+    d.rig.offsets[0, 0] = 50
+    assert c.root[0, 0] == 0
+    assert c.contacts["pad"][0]
+    assert c.sources[0]["nested"]["x"] == 1
+    assert c.meta["labels"] == ["first"]
+
+
+def test_static_quaternion_double_cover():
+    c = demo()
+    b = demo()
+    b.rig.rest[1] *= -1
+    assert_allclose(blend(c, b, 0.5).fk()[0], c.fk()[0])

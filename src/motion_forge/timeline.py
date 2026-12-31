@@ -77,7 +77,13 @@ def _compatible(a, b):
         or a.rig.parents != b.rig.parents
         or a.rig.ends != b.rig.ends
         or not np.allclose(a.rig.offsets, b.rig.offsets, rtol=0, atol=1e-8)
-        or not np.allclose(a.rig.rest, b.rig.rest, rtol=0, atol=1e-8)
+        or np.any(
+            np.minimum(
+                np.linalg.norm(a.rig.rest - b.rig.rest, axis=-1),
+                np.linalg.norm(a.rig.rest + b.rig.rest, axis=-1),
+            )
+            > 1e-8
+        )
         or not np.isclose(a.fps, b.fps, atol=1e-8, rtol=0)
     ):
         raise ValueError("retarget and resample to matching rigs and fps first")

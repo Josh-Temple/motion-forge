@@ -68,3 +68,22 @@ def test_bad_action_or_fps():
         generate("fly")
     with pytest.raises(ValueError):
         generate("carry", fps=0)
+
+
+def test_contact_unknown_and_render_timebase():
+    c = generate("jump_land")
+    c.contacts = {}
+    assert human_features(c)["unsupported_longest_s"] is None
+    board = timed_board([c], fps=24)
+    assert board.fps == 24
+    assert board.frames == 72
+
+
+def test_seated_hand_tips_clear_thigh_axes():
+    from motion_forge.metrics import point_segment_distance
+
+    c = generate("sit_rise")
+    p = c.fk()[0]
+    for side in ("Left", "Right"):
+        tip, hip, knee = (p[:, c.rig.index(side + k)] for k in ("Hand__end", "UpLeg", "Leg"))
+        assert point_segment_distance(tip, hip, knee).min() > 0.06
