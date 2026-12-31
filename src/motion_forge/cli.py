@@ -6,12 +6,13 @@ from dataclasses import replace
 from math import isfinite
 from pathlib import Path
 
-from .authoring import ACTIONS, Tuning, generate
+from .authoring import ACTIONS, SUPPORTS, Tuning, generate
 from .catalog import search
 from .kinematics import Limb, aim, plant, solve_two_bone
 from .metrics import human_features, infer_contacts, quality, seam, transition
 from .model import load, load_rig, save
 from .multiped import example
+from .refine import refine
 from .render import VIEWS, timed_board, video
 from .rigging import mirror, normalize, retarget
 from .support import Support, stabilize
@@ -178,6 +179,22 @@ def _run(args):
                 ),
                 args.output,
             )
+        if op == "refine":
+            if args.audit and Path(args.audit).resolve() in {
+                Path(args.input).resolve(),
+                Path(args.output).resolve(),
+            }:
+                raise ValueError("--audit must be a separate path")
+            if Path(args.output).resolve() == Path(args.input).resolve():
+                raise ValueError("refine requires a new output path")
+            if bool(args.mannequin) == bool(args.stabilize):
+                raise ValueError("choose either --mannequin or explicit --stabilize chains")
+            specs = SUPPORTS if args.mannequin else _supports(args)
+            if args.estimate_missing:
+                c = _masks(c, specs, args.floor)
+            c, audit = refine(
+                c, specs, floor=args.floor, max_growth=args.max_growth, max_edit=args.max_edit
+            )
         if op == "report":
             if args.markers:
                 c = infer_contacts(c, args.markers, args.floor)
@@ -212,6 +229,8 @@ def _run(args):
         order=args.order,
         basis=Z_UP if args.output_z_up else None,
     )
+    if op == "refine":
+        _output(audit, args.audit)
 
 
 def parser():
@@ -226,6 +245,7 @@ def parser():
             "edit",
             "crop, retime, stride, reflect, normalize, loop, aim, solve and pin, in that order",
         ),
+        ("refine", "compare six floor repairs and keep input if none meets the limits"),
         ("retarget", "transfer rest-relative rotations to a target clip's rig"),
         ("match", "suggest trims by pose, velocity and contact agreement"),
         ("join", "crossfade two or more clips on a common rig"),
@@ -289,16 +309,35 @@ def parser():
             s.add_argument(
                 "--plant", nargs=4, action="append", metavar=("BASE", "MID", "TIP", "MARKER")
             )
-        if name in ("edit", "generate", "join"):
+        if name == "refine":
+            s.add_argument("--mannequin", action="store_true", help="use both built-in leg chains")
+            s.add_argument(
+                "--estimate-missing",
+                action="store_true",
+                help="estimate missing masks once before comparing",
+            )
+            s.add_argument(
+                "--max-growth",
+                type=_finite,
+                default=0.05,
+                help="fractional allowance on kinematic peaks",
+            )
+            s.add_argument(
+                "--max-edit",
+                type=_finite,
+                help="max joint displacement (m), default 20%% of shortest limb",
+            )
+            s.add_argument("--audit", help="write decisions as JSON, default stdout")
+        if name in ("edit", "generate", "join", "refine"):
             s.add_argument(
                 "--stabilize",
                 nargs="+",
                 action="append",
                 metavar="JOINT",
                 help="BASE MID TIP MARKER [SOLE ...], repeat for each leg. "
-                "Solve all legs with root height adjustment, infer missing masks.",
+                "Solve all legs with root height adjustment. In refine, missing masks require --estimate-missing.",
             )
-        if name in ("edit", "generate", "report", "join"):
+        if name in ("edit", "generate", "report", "join", "refine"):
             s.add_argument("--floor", type=_finite, default=0.0)
         if name == "inspect":
             s.add_argument("--rig-only", action="store_true", help="read/write a standalone rig")
