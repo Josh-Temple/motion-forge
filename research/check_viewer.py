@@ -83,6 +83,15 @@ def inspect(page, width, data):
     page.click("#metrics summary")
     assert page.locator("#values").is_visible()
     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    jump = data[-1]["events"][1][2]
+    assert jump["frame"] == 86 and jump["joint"] == "右足先"
+    page.locator("#events tr").nth(1).locator("button").last.click()
+    ready(page)
+    assert page.evaluate("movie.paused") and int(page.input_value("#seek")) == 86
+    assert abs(page.evaluate("movie.currentTime") - 86 / 30) < 0.001
+    assert page.evaluate("track") == 2
+    page.locator("#seek").press("Home")
+    ready(page)
     page.click("#forward")
     ready(page)
     assert abs(page.evaluate("movie.currentTime") - 1 / 30) < 0.001

@@ -79,6 +79,12 @@ td,th{padding:10px 15px;text-align:right;border-bottom:1px solid var(--line)}
 td{font:14px var(--mono)}
 th:first-child{text-align:left;font-weight:500}
 thead{background:#dde7e2}
+#events td{padding:5px}
+#events button{min-width:54px;padding:4px 7px;min-height:47px;color:var(--accent);border:1px solid #b5d6cd;background:#f0fcf8;line-height:1.25;font-size:12px}
+#events button:hover{background:var(--mint)}
+#events button span{display:block;font:600 13px/1.5 var(--mono)}
+#events button:disabled{opacity:.45;cursor:default}
+#events th{white-space:nowrap}
 .small,details p,footer{font-size:13px;color:var(--muted);line-height:1.8}
 #notes{padding:0 0 15px}
 #notes p{margin:4px 0}
@@ -162,6 +168,10 @@ footer summary{min-height:48px}
 <details id="metrics"><summary>計測結果</summary><table>
 <thead><tr><th>項目</th><th>実測</th><th>A</th><th>B</th></tr></thead><tbody id="values"></tbody></table>
 <p>実測は 120 Hz、自作は 60 Hz で集計。足滑りは足先の高さ・鉛直速度から同じ規則で推定した支持区間の水平平均です。蹴り出しや旋回を含むことがあり、接地センサーによる測定ではありません。角速度は主要 17 関節の世界回転から求めた最大値で、計測ノイズや変換の影響を受けます。</p>
+<table aria-label="ピーク時刻に移動">
+<thead><tr><th>ピーク</th><th>実測</th><th>A</th><th>B</th></tr></thead>
+<tbody id="events"></tbody></table>
+<p>時刻を押すと、その列で速度が最大になる瞬間に近いコマに移動します。足滑りは推定した支持区間内で比べ、動きがごく小さい場合は「−」で示します。元の標本と 30 fps の動画に時間差があります。</p>
 </details>
 <details id="sequence">
 <summary>合成例　拾う → 運ぶ → 止まる</summary>
@@ -238,6 +248,38 @@ function layout(){
   }
   pressed(el("grid"),grid);
 }
+function showEvents(item){
+  const body=el("events");
+  body.replaceChildren();
+  item.events.forEach((row,k)=>{
+    const tr=document.createElement("tr");
+    const heading=document.createElement("th");
+    heading.textContent=k?"足滑り":"角速度";
+    heading.scope="row";
+    tr.append(heading);
+    row.forEach((event,j)=>{
+      const cell=tr.insertCell();
+      if(!event){cell.textContent="−";return}
+      const button=document.createElement("button");
+      button.disabled=true;
+      const when=document.createElement("span");
+      when.textContent=event.seconds.toFixed(2)+"s";
+      button.append(event.joint,when);
+      const speed=k?(event.value*100).toFixed(1)+" cm/s":Math.round(event.value)+" °/s";
+      button.title=labels[j]+" "+event.joint+" "+speed;
+      button.setAttribute("aria-label",button.title+"　"+when.textContent+" 付近に移動");
+      button.onclick=()=>{
+        if(el("seek").disabled)return;
+        if(track<3)track=j;
+        layout();seek(event.frame);
+        el("frame").scrollIntoView({block:"center"});
+        el("play").focus({preventScroll:true});
+      };
+      cell.append(button);
+    });
+    body.append(tr);
+  });
+}
 function drawTime(){
   const s=studies[index].seconds;
   const now=Math.min(s,movie.currentTime||0);
@@ -272,7 +314,7 @@ async function select(i){
   const metrics=["ルートの水平距離 (m)","ルートの上下幅 (cm)","最大膝屈曲 (°)","最大角速度 (°/s)","推定足滑り (cm/s)"];
   el("values").innerHTML=metrics.map((m,j)=>"<tr><th>"+m+"</th>"+item.stats.map(row=>
     "<td>"+(row[j]*[1,100,1,1,100][j]).toFixed([2,1,1,0,2][j])+"</td>").join("")+"</tr>").join("");
-  heading();layout();drawTime();playback();
+  showEvents(item);heading();layout();drawTime();playback();
   if(!window.clips && /^https?:$/.test(location.protocol)){
     try{
       const response=await fetch(file,{signal:request.signal});
@@ -345,6 +387,7 @@ movie.onpause=()=>{playback();drawTime()};
 movie.onseeked=drawTime;
 movie.onerror=()=>el("error").hidden=false;
 movie.onloadeddata=()=>{
+  el("events").querySelectorAll("button").forEach(b=>b.disabled=false);
   el("seek").disabled=el("back").disabled=el("forward").disabled=false;
   movie.playbackRate=Number(el("rate").value);drawTime()
 };

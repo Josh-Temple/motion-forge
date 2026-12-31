@@ -8,6 +8,7 @@ from pathlib import Path
 
 from .authoring import ACTIONS, SUPPORTS, Tuning, generate
 from .catalog import search
+from .contacts import agreement, episodes
 from .gait import gait
 from .kinematics import Limb, aim, plant, solve_two_bone
 from .metrics import braking, human_features, infer_contacts, quality, seam, transition
@@ -206,9 +207,27 @@ def _run(args):
                 c, specs, floor=args.floor, max_growth=args.max_growth, max_edit=args.max_edit
             )
         if op == "report":
+            reference = c
+            if args.contact_rule is not None and not args.markers:
+                raise ValueError("--contact-rule requires --markers")
             if args.markers:
-                c = infer_contacts(c, args.markers, args.floor)
+                clearance, vertical, duration = args.contact_rule or (0.035, 0.3, 0.06)
+                c = infer_contacts(
+                    c,
+                    args.markers,
+                    args.floor,
+                    clearance=clearance,
+                    vertical_speed=vertical,
+                    min_seconds=duration,
+                )
             metrics = quality(c, floor=args.floor)
+            if args.markers:
+                metrics["contact_rule"] = c.meta["contact_rule"]
+            if args.contact_events:
+                metrics["contact_events"] = episodes(c, floor=args.floor)
+                metrics["mask_agreement"] = None
+                if args.markers and c.contacts.keys() <= reference.contacts.keys():
+                    metrics["mask_agreement"] = agreement(reference, c)
             if args.human:
                 metrics.update(human_features(c, args.floor))
             if args.study:
@@ -414,6 +433,18 @@ def parser():
             )
             s.add_argument(
                 "--markers", nargs="+", help="replace contacts with inferred marker masks"
+            )
+            s.add_argument(
+                "--contact-events",
+                action="store_true",
+                help="include stance intervals and compare estimated masks to provided ones when available",
+            )
+            s.add_argument(
+                "--contact-rule",
+                type=_finite,
+                nargs=3,
+                metavar=("HEIGHT_M", "VERTICAL_M_S", "MIN_S"),
+                help="estimator for --markers. Does not affect --study",
             )
             s.add_argument("--seam", type=int, nargs="+", help="first sample index after each seam")
             s.add_argument(

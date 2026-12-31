@@ -57,9 +57,36 @@ def read(name):
         return list(csv.DictReader(f))
 
 
+def event_info(row):
+    if not row["frame"]:
+        return None
+    names = {
+        "UpLeg": "股関節",
+        "Leg": "膝",
+        "Foot": "足首",
+        "ToeBase": "足先",
+        "Arm": "肩",
+        "ForeArm": "肘",
+        "Hand": "手首",
+        "Head": "頭",
+        "Hips": "腰",
+        "Neck": "首",
+    }
+    joint = row["joint"]
+    side = "左" if joint.startswith("Left") else "右" if joint.startswith("Right") else ""
+    name = names[joint.removeprefix("Left").removeprefix("Right")]
+    return dict(
+        joint=side + name,
+        seconds=round(int(row["frame"]) / float(row["fps"]), 5),
+        frame=int(row["video_frame"]),
+        value=round(float(row["value"]), 5),
+    )
+
+
 def build():
     references = {r["action"]: r for r in read("measured") if r["role"] == "reference"}
     authored = {(r["action"], r["stage"]): r for r in read("authored")}
+    peaks = {(r["action"], r["role"], r["event"]): event_info(r) for r in read("peaks")}
     data = []
     for key, (duration, label) in ACTIONS.items():
         ref = references[key]
@@ -87,6 +114,10 @@ def build():
                 last=int(ref["last"]),
                 stats=stats,
                 notes=list(NOTES[key]),
+                events=[
+                    [peaks[key, role, event] for role in ("reference", "block", "final")]
+                    for event in ("rotation", "slide")
+                ],
             )
         )
     return data

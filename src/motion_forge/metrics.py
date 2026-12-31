@@ -25,13 +25,22 @@ def infer_contacts(
     clip, markers, floor=0.0, *, clearance=0.035, vertical_speed=0.3, min_seconds=0.06
 ):
     """Estimate point contacts independently of horizontal speed to avoid censoring slide."""
+    markers = tuple(markers)
+    if (
+        not markers
+        or len(set(markers)) != len(markers)
+        or not np.isfinite([floor, clearance, vertical_speed, min_seconds]).all()
+        or min(clearance, vertical_speed, min_seconds) < 0
+    ):
+        raise ValueError("expected unique markers, finite floor and nonnegative contact settings")
     pos = clip.fk()[0]
     contacts = {}
     for name in markers:
         y = pos[:, clip.rig.index(name), 1]
         smoothed = gaussian_filter1d(y, max(0.5, clip.fps * 0.018), mode="nearest")
         vy = np.gradient(smoothed) * clip.fps if len(y) > 1 else np.zeros(1)
-        mask = (y <= floor + clearance) & (abs(vy) <= vertical_speed)
+        # Include equality within a nanometre of FK roundoff at the floor.
+        mask = (y <= floor + clearance + 1e-9) & (abs(vy) <= vertical_speed + 1e-9)
         for a, b in runs(mask):
             if b - a < clip.fps * min_seconds:
                 mask[a:b] = False

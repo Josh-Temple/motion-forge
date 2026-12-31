@@ -11,7 +11,7 @@
 リポジトリの ZIP を展開し、**viewer/index.html** をブラウザで開く。GitHub 上で HTML を開くとソース表示になる。スマホ用に動画を埋め込んだ単体 HTML を生成する方法もある。通信・ログイン・常駐サーバーは不要。ファイルのプレビュー機能で JavaScript が動かない場合はブラウザか下表の MP4 を使う。
 
 - 左から **R 実測抜粋 / A 自作の粗いキーポーズ補間 / B 自作の改善版**。上から正面・側面・斜め。同一動作内で縮尺とカメラを固定し、実時間で再生。緑は本人の左、頭部の短い棒は向きの目安。
-- スマホは B の斜めから開始する。全視点、列の切替、コマ送り、動作名を隠す表示、計測表が使える。先に動作を言葉にし、次に数値を見ると視認と測定を分けやすい。
+- スマホは B の斜めから開始する。全視点、列の切替、コマ送り、動作名を隠す表示、計測表が使える。計測結果でピークの時刻を押すと、その時点に近いコマを開ける。先に動作を言葉にし、次に数値を見ると視認と測定を分けやすい。
 - [拾う → 運ぶ → 止まる](viewer/media/sequence.mp4) は自作同士の 2 列比較。8.53 秒の [BVH](assets/sequence.bvh) と [接続・把持の検査](reports/sequence.json) を収録。
 
 |動作|CLI の名前|秒|実測の同系 / 対照|比較|自作 B|
@@ -72,10 +72,12 @@ motion-forge refine .local/short.json --mannequin --audit .local/decision.json -
 motion-forge render .local/short.json .local/fixed.json --human --view all -o .local/repair.mp4
 motion-forge edit .local/walk.json --crop 0 145 --speed 0.9 --ramp-in 0.2 --ramp-out 0.3 --hold 0.25 --mirror -o .local/timed.json
 motion-forge generate weary --tuning '{"weary_swing":6}' -o .local/quiet.json
-motion-forge report assets/walk_stop.bvh --human --markers LeftToeBase RightToeBase -o .local/estimated.json
+motion-forge report assets/walk_stop.bvh --human --markers LeftToeBase RightToeBase --contact-events -o .local/estimated.json
 ```
 
 `--stride` はルート水平移動の倍率。接地を保つには再検査が必要。`refine` は最大 6 候補を同じ接地指定で比べ、急な回転、速度変化、変更幅などが許容範囲を超えると元の動作を残す。JSON の status と rejected を読む。[判定規則と限界](research/README.md#自動補正を再現する) を参照。元のマスクがない場合の推定には `--estimate-missing` が必要。
+
+足滑りを調べるときは `--contact-events` で足ごとの支持区間、移動距離、ピークのフレームを出す。`--markers` と一緒に使うと、入力にある計画と推定結果を照合できる。[支持区間の読み方と 720 条件の検査](research/CONTACTS.md) を参照。
 
 `--crop` は元の標本番号の半開区間。ランプは動作時間に対する割合、停止保持は秒。生成段階は `--stage block`、`pin`、`final`。視線軸 `--aim`、二節 IK `--ik`、正規化 `--normalize`、ループ `--loop` などは `motion-forge edit --help`、関節可動域は [Python API](src/motion_forge/kinematics.py) を参照。
 
