@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#142d2b">
+<title>Motion Forge · 視認テスト</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#172d2c;--sub:#536766;--line:#cfdad4;--accent:#006a5b;--paper:#f8faf9}
+body{margin:0;background:#eff3ef;color:var(--ink);font:15px/1.65 system-ui,-apple-system,"Hiragino Sans","Noto Sans CJK JP",sans-serif}
+header{background:#142d2b;color:white}
+header div,main{width:min(930px,93%);margin:auto}
+header div,.row,.choices{display:flex;align-items:center;gap:10px}
+header div{height:58px}
+svg{width:29px;stroke:#81e8c8;stroke-width:2.6;fill:none}
+strong{font-size:19px;letter-spacing:-.6px}
+#step{margin-left:auto;font:600 14px ui-monospace,monospace;color:#bceadd}
+progress{display:block;appearance:none;border:none;height:4px;width:100%;accent-color:var(--accent)}
+progress::-webkit-progress-bar{background:#c7d9d3}
+progress::-webkit-progress-value{background:#12a78b}
+main{padding:18px 0 32px}
+.page{max-width:645px;margin:6vh auto;padding:clamp(20px,5vw,42px);border:1px solid var(--line);background:white;border-radius:14px}
+h1,h2{font-size:clamp(22px,4vw,30px);line-height:1.35;margin:.3em 0 .7em}
+ol{padding-left:1.3em}
+li{padding:3px 0}
+.note{font-size:13px;color:var(--sub)}
+.kicker{letter-spacing:.11em;font-weight:700;font-size:12px;color:var(--accent)}
+button,a,input{font:inherit;touch-action:manipulation}
+button,a{background:white;font-size:14px;font-weight:650;cursor:pointer;color:var(--ink);border:1px solid var(--line);border-radius:9px;min-height:44px;padding:7px 15px}
+button[aria-pressed=true],.primary,input:checked+span{background:var(--accent);color:white;border-color:var(--accent)}
+.primary{display:inline-block;min-width:120px;text-align:center;text-decoration:none}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible,input:focus-visible+span{outline:3px solid #cf7641;outline-offset:3px}
+.row{justify-content:space-between;flex-wrap:wrap}
+#angle{display:flex;gap:5px}
+#angle button{padding:6px 15px}
+.panels{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+figure{position:relative;margin:0;border-radius:10px;border:1px solid var(--line);background:var(--paper);overflow:hidden}
+figcaption{position:absolute;top:9px;left:12px;font:600 15px ui-monospace,monospace;color:var(--accent)}
+canvas{width:100%;height:auto;display:block}
+video{position:absolute;top:0;left:0;opacity:0;pointer-events:none;width:2px;height:2px}
+#track{position:relative;height:4px;border-radius:4px;background:var(--line);flex:1;overflow:hidden}
+#cursor{height:100%;background:var(--accent);width:0}
+#status{font-size:13px;color:var(--sub);min-height:22px}
+#issue{color:#91310b}
+form{padding-top:15px}
+input[type=text]{width:100%;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink);font-size:16px;min-height:46px;padding:8px 12px;margin:6px 0}
+fieldset{border:none;padding:0;margin:12px 0}
+legend,label[for=description]{font-weight:600;font-size:14px}
+legend{padding:0 0 7px}
+.choices label{position:relative;cursor:pointer;flex:1}
+.choices input{position:absolute;inset:0;opacity:0;cursor:pointer;margin:0;width:100%;height:100%}
+.choices span{display:grid;place-items:center;text-align:center;border-radius:9px;border:1px solid var(--line);background:white;min-height:44px;font-weight:600;font-size:14px}
+.choices label:nth-child(2){flex:1.6}
+#end{padding:7px 10px;background:none;color:var(--sub);border:none;font-size:13px}
+#finish{overflow-wrap:anywhere}
+#finish li{font-size:14px}
+[hidden]{display:none!important}
+@media(max-width:625px){
+ header div{height:45px}main{padding-top:10px}.page{margin:2vh auto}
+ .panels{grid-template-columns:1fr;gap:4px;margin:7px 0}
+ figure{width:min(100%,43vh);margin:auto}
+ .row,.choices{gap:6px}#angle button{padding:6px 11px}
+ #status{flex:1 1 100%}#end{padding-right:0}
+ .primary{min-width:102px}figcaption{top:6px;left:8px}
+}
+</style>
+</head>
+<body>
+<header><div><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M4 25 11 10l7 16 7-16 7 15"/></svg>
+<strong>Motion Forge</strong><span id="step">視認テスト</span></div></header>
+<progress id="progress" max="12" value="0" aria-label="記入済み" hidden></progress>
+<main>
+<section id="intro" class="page">
+<div class="kicker">視認テスト　/　12 組</div>
+<h1>どう動いて見えますか</h1>
+<p>棒と関節点だけで表した 2 つの動きを、同じ角度から等速で見比べます。緑は動く本人の左側です。</p>
+<ol>
+<li>正面・側面・斜めを切り替えて再生できます。</li>
+<li>何をしているように見えたか、短く書いてください。</li>
+<li>より自然に見えた方を選びます。差が分からない場合は、そのまま答えられます。</li>
+</ol>
+<p class="note">回答を外部に送信しません。終了後にこの端末に保存できます。ページを閉じると未保存の回答は消えます。個人情報は書かないでください。</p>
+<button type="button" class="primary" id="begin">開始する</button>
+</section>
+<section id="trial" hidden>
+<div class="row"><div id="angle" role="group" aria-label="視点">
+<button>正面</button><button>側面</button><button>斜め</button>
+</div><button id="end">中止する</button></div>
+<div class="panels">
+<video id="source" muted playsinline preload="auto" aria-hidden="true" tabindex="-1"></video>
+<figure><canvas width="400" height="300" aria-label="動き 1"></canvas><figcaption>1</figcaption></figure>
+<figure><canvas width="400" height="300" aria-label="動き 2"></canvas><figcaption>2</figcaption></figure>
+</div>
+<div class="row"><button type="button" id="watch" class="primary" disabled>再生する</button>
+<div id="track"><div id="cursor"></div></div><span id="status" aria-live="polite"></span></div>
+<p id="issue" role="alert" hidden>動画を再生できません。H.264 対応のブラウザか動画埋め込み版でお試しください。</p>
+<form id="answer" autocomplete="off" hidden>
+<label for="description">何をしているように見えましたか</label>
+<input type="text" id="description" maxlength="180" required placeholder="分からない場合は「不明」と入力">
+<fieldset><legend>どちらがより自然に見えましたか</legend>
+<div class="choices"><label><input type="radio" name="preference" value="1" required><span>1</span></label>
+<label><input type="radio" name="preference" value="unsure"><span>差は不明</span></label>
+<label><input type="radio" name="preference" value="2"><span>2</span></label></div></fieldset>
+<fieldset><legend>自然さの判断にどのくらい自信がありますか</legend>
+<div class="choices"><label><input type="radio" name="confidence" value="low" required><span>低い</span></label>
+<label><input type="radio" name="confidence" value="medium"><span>中程度</span></label>
+<label><input type="radio" name="confidence" value="high"><span>高い</span></label></div></fieldset>
+<div class="row"><span class="note">確定した回答には戻れません。</span><button type="submit" class="primary" id="submit">次の組へ</button></div>
+</form>
+</section>
+<section id="finish" class="page" hidden>
+<div class="kicker">視認テスト　/　完了</div>
+<h2>12 組の回答を記録しました</h2>
+<p class="note">保存する JSON には、自由記述、選択、確信度、再生視点と各組の対応が入ります。外部には送信されません。</p>
+<a download="motion-forge-review.json" id="export" class="primary">回答を保存</a>
+<details><summary>各組の対応と自分の回答を見る</summary>
+<p class="note">A は初期案、B は改善案です。同じ動きの組も含みます。選択に正解や点数はありません。</p>
+<ol id="reveal"></ol></details>
+</section>
+</main>
+<script src="data.js"></script>
+<script src="review.js"></script>
+</body>
+</html>

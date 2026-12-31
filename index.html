@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#142d2b">
+<title>Motion Forge · 動作比較</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--ink:#172d2c;--muted:#536766;--line:#d7dfdb;--paper:#f8faf9;--accent:#006a5b;--mint:#dcf5eb;--mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+body{margin:0;background:#eff3ef;color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Hiragino Sans","Noto Sans CJK JP",sans-serif}
+button,select,input{font:inherit;color:inherit;accent-color:var(--accent);cursor:pointer;touch-action:manipulation}
+button,select{border:none;background:none;border-radius:7px;min-height:42px;font-weight:600}
+button:focus-visible,select:focus-visible,summary:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #cd7532;outline-offset:3px}
+button:hover,select:hover{background:#e2eee9}
+button[aria-pressed=true]{color:white;background:var(--accent)}
+svg{width:20px;height:20px;display:block;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+header{background:#142d2b;color:#fff}
+header>div,main,footer{width:min(1340px,94%);margin:auto}
+header>div,.flex,.nav,.toolbar,.transport,.legend,summary{display:flex;align-items:center;gap:12px}
+header>div{height:68px}
+.logo{color:#81e8c8;width:36px;height:36px;stroke-width:2.5}
+.brand{font:700 22px/1.1 system-ui;letter-spacing:-.8px}
+.tag,.eyebrow,.num,time,.readout,.stamp{font:600 12px/1.5 var(--mono);font-variant-numeric:tabular-nums;letter-spacing:.04em}
+.tag{color:#bceadd;border-left:1px solid #49615e;padding-left:16px}
+.spacer{flex:1}
+.mask{display:flex;align-items:center;gap:5px;font-size:13px;cursor:pointer;min-height:44px}
+.mask input{width:17px;height:17px;accent-color:#6adabd}
+main{display:grid;grid-template-columns:230px minmax(0,1fr);gap:32px;margin-block:32px}
+.eyebrow{color:var(--accent);font-size:12px;letter-spacing:.12em}
+aside h2{margin:0 0 13px 9px}
+#list{display:grid;gap:4px}
+#list button{display:grid;grid-template-columns:28px 1fr auto;align-items:center;text-align:left;gap:6px;min-height:54px;padding:9px 11px;font-size:14px}
+.num{font-size:13px;color:var(--muted)}
+#list button[aria-pressed=true] .num{color:#a9edd9}
+#list button svg{width:17px;opacity:0}
+#list button[aria-pressed=true] svg{opacity:1}
+.nav{display:none}
+h1{font-size:clamp(23px,2.15vw,32px);line-height:1.34;margin:4px 0 0;letter-spacing:-.025em}
+.stamp{font-size:13px;color:var(--muted)}
+.toolbar{justify-content:space-between;gap:8px;margin:23px 0 14px;flex-wrap:wrap}
+.group{display:flex;align-items:center;gap:2px;border-radius:9px;border:1px solid var(--line);background:white;padding:3px}
+.group button{padding:0 14px;font-size:13px;min-height:36px;white-space:nowrap}
+.group button[aria-pressed=true]{background:var(--ink)}
+#grid{display:flex;align-items:center;gap:7px;border:1px solid var(--line);padding:0 12px;font-size:13px}
+#grid svg{width:17px}
+.stage{border-radius:13px;overflow:hidden;border:1px solid #c9d4ce;background:white}
+#labels,.angles{display:flex;border-bottom:1px solid var(--line)}
+#labels span{flex:1;display:block;text-align:center;font-size:13px;font-weight:650;padding:8px 0}
+#labels span+span{border-left:1px solid var(--line)}
+.frame{overflow:hidden;position:relative;aspect-ratio:4;background:var(--paper)}
+.frame video{position:absolute;display:block;height:auto;width:100%;max-width:none;pointer-events:none}
+.frame[data-single]{aspect-ratio:4/3;max-width:min(100%,76vh);margin:auto}
+.frame[data-single] video{width:300%}
+.frame[data-grid]{aspect-ratio:4/3}
+#divider{position:absolute;left:33.333%;width:33.333%;height:100%;border-inline:1px solid var(--line);pointer-events:none}
+.frame[data-single] #divider{display:none}
+.frame[data-grid]::after{content:"";position:absolute;inset:33.333% 0;border-block:1px solid var(--line);pointer-events:none}
+#error{background:#ffefe9;padding:16px;color:#91310b;margin:0}
+.transport{padding:13px 17px;gap:9px;border-top:1px solid var(--line);flex-wrap:wrap}
+.transport button,.nav button{display:grid;place-items:center;min-width:42px;padding:0}
+#play{background:var(--accent);color:white;border-radius:50%;width:46px;height:46px}
+#play:hover{background:#124a43}
+#seek{margin:0 8px;height:30px;flex:1;min-width:80px}
+time{font-size:13px;letter-spacing:0}
+#rate{padding:0 5px;font:600 14px var(--mono)}
+#repeat[aria-pressed=true]{color:var(--accent);background:var(--mint)}
+.legend{font-size:12px;color:var(--muted);margin:11px 3px 20px;gap:15px;flex-wrap:wrap}
+.legend span{display:flex;gap:6px;align-items:center}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+a{color:var(--accent);text-underline-offset:3px;overflow-wrap:anywhere}
+details{border-top:1px solid #c9d5d1}
+summary{list-style:none;justify-content:space-between;cursor:pointer;font-weight:650;min-height:56px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font:22px var(--mono);color:var(--accent)}
+details[open] summary::after{content:"−"}
+table{width:100%;background:white;border-collapse:collapse;font-size:14px}
+td,th{padding:10px 15px;text-align:right;border-bottom:1px solid var(--line)}
+td{font:14px var(--mono)}
+th:first-child{text-align:left;font-weight:500}
+thead{background:#dde7e2}
+#events td{padding:5px}
+#events button{min-width:54px;padding:4px 7px;min-height:47px;color:var(--accent);border:1px solid #b5d6cd;background:#f0fcf8;line-height:1.25;font-size:12px}
+#events button:hover{background:var(--mint)}
+#events button span{display:block;font:600 13px/1.5 var(--mono)}
+#events button:disabled{opacity:.45;cursor:default}
+#events th{white-space:nowrap}
+.small,details p,footer{font-size:13px;color:var(--muted);line-height:1.8}
+#notes{padding:0 0 15px}
+#notes p{margin:4px 0}
+footer{padding:0 0 24px}
+footer summary{min-height:48px}
+#sample,#arms,#legs,#stitched,#knees{width:min(100%,780px);display:block;aspect-ratio:22/19;background:var(--paper);margin:0 auto 12px;border-radius:10px}
+#arms{aspect-ratio:4/3}
+#legs{aspect-ratio:3/2}
+#stitched{aspect-ratio:440/381}
+#knees{aspect-ratio:20/17}
+#knee-controls{display:flex;align-items:center;gap:9px;max-width:560px;margin:0 auto}
+#knee-play{width:74px;color:white;background:var(--accent);font-size:13px}
+#knee-seek{flex:1;min-width:30px;margin:0;height:40px}
+#knee-frame{font:12px var(--mono);width:70px;white-space:nowrap}
+#download-knees{display:inline-block}
+#peaks{display:flex;gap:6px;max-width:560px;margin:auto}
+#peaks button{flex:1;border:1px solid #b5d6cd;font-size:13px;min-height:46px;padding:6px 2px}
+#peaks button:not([aria-pressed=true]){background:var(--paper);color:var(--accent)}
+#closeup{margin:15px auto 0;max-width:560px}
+#closeup p{text-align:center;margin:8px 0}
+#closeup .pair{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#closeup svg{width:100%;height:auto;overflow:hidden;stroke-width:2;background:white;border-radius:8px}
+#closeup circle{fill:currentColor;stroke:none}
+#closeup figcaption{text-align:center;font-size:13px;font-weight:600;padding-bottom:5px}
+#closeup figure{margin:0}
+[hidden]{display:none!important}
+@media(max-width:1080px){main{grid-template-columns:198px minmax(0,1fr);gap:18px}.group button{padding-inline:10px}#list button{font-size:13px;padding-inline:6px;grid-template-columns:21px 1fr 14px}}
+@media(max-width:900px){
+ main{display:block;margin-block:16px}aside,.title{display:none}
+ .nav{display:flex;gap:4px;margin-bottom:14px}
+ #current{flex:1;min-width:0;font-size:18px;font-weight:700;text-align:center;min-height:48px}
+ .nav button{background:white;border:1px solid var(--line)}
+ .toolbar{margin:0 0 12px;gap:6px}
+ header>div{height:58px;gap:8px}.brand{font-size:20px}.logo{width:30px}
+ .group button{font-size:14px;min-height:39px}
+}
+@media(max-width:650px){
+ header>div,main,footer{width:calc(100% - 26px)}main{margin-top:10px}
+ .tag{display:none}.mask{font-size:12px}.nav{margin-bottom:8px}
+ .group{flex:1}.group button{flex:1;font-size:13px;padding-inline:7px}
+ #tracks{order:3;flex:1 1 100%}#grid{padding:0 10px}
+ .transport{padding:6px 9px 10px;gap:6px}
+ #seek{order:-1;flex:1 1 95%;margin:0 4px;height:30px}
+ .transport button{min-width:38px}#play{width:41px;height:41px}
+ #rate{padding:0 2px}time{flex:1;text-align:center;font-size:12px}
+ #labels span{font-size:12px}
+ .legend{gap:6px 11px;margin:9px 1px 13px}
+ .legend .spacer{display:none}.legend a{margin-left:auto}
+ td,th{padding:9px 5px;font-size:12px}
+}
+@media(max-width:375px){.transport{gap:2px}.transport button{min-width:33px}#play{width:38px}.group button{padding-inline:5px}.legend{font-size:11px}}
+</style>
+</head>
+<body>
+<header><div>
+<svg class="logo" viewBox="0 0 36 36" aria-hidden="true"><path d="M4 25 11 10l7 16 7-16 7 15"/><g fill="#142d2b"><circle cx="11" cy="10" r="3"/><circle cx="25" cy="10" r="3"/><circle cx="18" cy="26" r="3"/></g></svg>
+<span class="brand" lang="en">Motion Forge</span><span class="tag">PHASE 01</span>
+<div class="spacer"></div>
+<label class="mask"><input type="checkbox" id="mask">動作名を隠す</label>
+</div></header>
+<main>
+<aside><h2 class="eyebrow">動作一覧　 /　10</h2><nav id="list" aria-label="動作一覧"></nav></aside>
+<section aria-label="動作比較">
+<div class="nav">
+<button id="previous" aria-label="前の動作"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+<select id="current" aria-label="動作を選ぶ"></select>
+<button id="next" aria-label="次の動作"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+</div>
+<div class="flex title"><div><div id="count" class="eyebrow"></div><h1 id="title"></h1></div><div class="spacer"></div><div class="stamp" id="stamp"></div></div>
+<div class="toolbar">
+<div class="group" id="angles" role="group" aria-label="視点"><button>正面</button><button>側面</button><button>斜め</button></div>
+<div class="group" id="tracks" role="group" aria-label="表示する動作"><button>実測</button><button>A 初期</button><button>B 修正</button><button>3 列比較</button></div>
+<button id="grid" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/></svg>全視点</button>
+</div>
+<div class="stage">
+<div id="labels"></div>
+<div style="background:#f8faf9"><div class="frame" id="frame">
+<video playsinline muted loop preload="auto" aria-label="動作のワイヤーフレーム比較"></video>
+<div id="divider"></div>
+</div></div>
+<p id="error" role="alert" hidden>動画を開けません。media フォルダーを index.html と同じ場所に置き、H.264 に対応したブラウザで開いてください。</p>
+<div class="transport">
+<button id="play" aria-label="再生"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M7 4v16l12-8z"/></svg></button>
+<button id="back" aria-label="1 コマ戻る"><svg viewBox="0 0 24 24"><path d="M5 5v14M18 5l-9 7 9 7z"/></svg></button>
+<button id="forward" aria-label="1 コマ進む"><svg viewBox="0 0 24 24"><path d="M19 5v14M6 5l9 7-9 7z"/></svg></button>
+<input id="seek" type="range" min="0" max="1" step="1" value="0" aria-label="フレーム位置">
+<time id="clock">0.00 / 2.80</time>
+<select id="rate" aria-label="再生速度"><option value=".25">¼×</option><option value=".5">½×</option><option value="1" selected>1×</option></select>
+<button id="repeat" aria-pressed="true" aria-label="繰り返し"><svg viewBox="0 0 24 24"><path d="M3 11V9a3 3 0 0 1 3-3h14l-3-3m3 3-3 3M21 13v2a3 3 0 0 1-3 3H4l3-3m-3 3 3 3"/></svg></button>
+</div>
+</div>
+<div class="legend">
+<span><i class="dot" style="background:#008377"></i>左半身</span><span><i class="dot" style="background:#485a78"></i>右半身</span>
+<span id="legend">頭の棒は頭部の向き</span>
+<div class="spacer"></div><a id="movie" download>MP4 ↓</a>
+</div>
+<details id="observations"><summary>観察のポイント</summary><div id="notes"></div></details>
+<details id="metrics"><summary>計測結果</summary><table>
+<thead><tr><th>項目</th><th>実測</th><th>A</th><th>B</th></tr></thead><tbody id="values"></tbody></table>
+<p>実測は 120 Hz、自作は 60 Hz で集計。足滑りは足先の高さ・鉛直速度から同じ規則で推定した支持区間の水平平均です。蹴り出しや旋回を含むことがあり、接地センサーによる測定ではありません。角速度は主要 17 関節の世界回転から求めた最大値で、計測ノイズや変換の影響を受けます。</p>
+<table aria-label="ピーク時刻に移動">
+<thead><tr><th>ピーク</th><th>実測</th><th>A</th><th>B</th></tr></thead>
+<tbody id="events"></tbody></table>
+<p>時刻を押すと、その列で速度が最大になる瞬間に近いコマに移動します。足滑りは推定した支持区間内で比べ、動きがごく小さい場合は「−」で示します。元の標本と 30 fps の動画に時間差があります。</p>
+</details>
+<details id="sequence">
+<summary>合成例　拾う → 運ぶ → 止まる</summary>
+<p>すべて自作。左は単純な補間、右は接地と両手の位置を補正した結果です。上から正面・側面・斜め。後半、停止するときに手がどこへ戻るかを比べてください。</p>
+<video id="sample" muted playsinline controls loop preload="none" aria-label="合成例の補正前と補正後"></video>
+<p>把持を想定した時刻から両手首の間隔を 43.2 cm に保つ設定です。物体の重さや指の接触は再現していません。<a id="download-sample" download="sequence.mp4">合成例の MP4 ↓</a></p>
+</details>
+<details id="joins">
+<summary>接続の検証　次の動作の冒頭を残すか</summary>
+<p>左は全体を使い、右は後続の冒頭を一部省略。いずれも自作動作を 30 標本重ね、接地を補正しました。上から正面・側面・斜め。2 秒で別の例に切り替わります。</p>
+<video id="stitched" muted playsinline controls loop preload="none" aria-label="接続の比較、前半は拾うから運搬へ、後半は立て直しから疲労歩行へ"></video>
+<p><b>0〜2 秒　拾う → 運ぶ</b>　右は 22 標本を省略。踏み出す脚が変わり、関節の最大速度変化が増えたため棄却しました。</p>
+<p><b>2〜4 秒　立て直し → 疲れた歩行</b>　右は 42 標本を省略し、速度変化が減った案です。回復の一歩がどう見えるかを比べてください。<a id="download-stitched" download="joins.mp4">接続の比較 MP4 ↓</a></p>
+</details>
+<details id="elbows">
+<summary>走行停止の追加比較　肘の曲げと遅れ</summary>
+<p>すべて自作。左が走行停止の B、中央は走るときの腕振りに合わせて肘を最大 40° 余分に曲げる案、右はさらに肘の動きだけを 0.10 秒遅らせた案です。上から正面・側面・斜め。</p>
+<video id="arms" muted playsinline controls loop preload="none" aria-label="走行停止の肘の動き 3 案"></video>
+<p>手首が最も高くなる瞬間と踏み出す足を見比べてください。遅れを付けると手首の速度変化の最大値は下がりました。どちらが自然に見えるかは未検証です。<a id="download-arms" download="elbows.mp4">肘の比較 MP4 ↓</a></p>
+</details>
+<details id="swing">
+<summary>膝の急な曲げ伸ばし　補正前後の拡大</summary>
+<p>左は自作 B、右は足が床を離れた間の補正案です。上から正面・側面・斜め。走行、跳躍、立て直しの順に 40 コマずつ、等速 60 fps で再生します。</p>
+<video id="knees" muted playsinline controls loop preload="metadata" aria-label="自作の脚の動き、左が補正前、右が補正後"></video>
+<div id="knee-controls" hidden>
+<button id="knee-play">再生</button>
+<input id="knee-seek" type="range" min="0" max="119" value="0" aria-label="脚部比較のコマ">
+<output id="knee-frame" for="knee-seek">001 / 120</output>
+</div>
+<p>動作を選ぶと、膝の位置の差が最大のコマで止まります。</p>
+<div id="peaks" role="group" aria-label="膝の位置の差が最大のコマ">
+<button disabled>走行</button><button disabled>跳躍</button><button disabled>立て直し</button>
+</div>
+<div id="closeup" hidden>
+<p id="knee-offset" aria-live="polite"></p>
+<div class="pair">
+<figure><figcaption>補正前</figcaption><svg viewBox="-50 -30 100 60" aria-label="補正前の膝の側面"><polyline/><circle r="2.8"/></svg></figure>
+<figure><figcaption>補正後</figcaption><svg viewBox="-50 -30 100 60" aria-label="補正後の膝の側面"><polyline/><circle r="2.8"/></svg></figure>
+</div>
+<p>側面図はどちらも幅 100 mm。補正前の膝を中心に、関節座標から描画しています。</p>
+</div>
+<p>計画と推定の両方で接地を保ち、膝の急な切り返しを抑えた例です。最大角速度はこの 3 例で変わりません。<a id="download-knees" download="swing.mp4">脚の比較 MP4 ↓</a></p>
+</details>
+<details id="tripod">
+<summary>六脚の歩行　振り出しの順序と支持時間</summary>
+<p>自作の簡略機構です。左は交互に 3 脚ずつ動かし、中央と右は脚ごとにタイミングをずらします。足を地面に置く計画は 1 周期のうち左 59%、中央 50%、右 60% です。</p>
+<video id="legs" muted playsinline controls loop preload="none" aria-label="六脚の姿勢比較、正面・側面・斜め・真上"></video>
+<p>上から正面・側面・斜め・真上。最下段で左右の足先を追い、他の視点で高さを確認できます。中央では 2 脚だけで支える区間があります。実際の昆虫の再現や安定性の判定はしていません。<a id="download-legs" download="tripod.mp4">六脚の比較 MP4 ↓</a></p>
+</details>
+</section>
+</main>
+<footer><details><summary>比較方法と出典</summary>
+<p>左から実測の加工映像、A は約 5 Hz のキーポーズ補間、B は接地・関節・タイミングを見直した自作動作です。全視点は上から正面・側面・斜め 45°。各動作内で固定カメラと縮尺をそろえ、等速 30 fps で同期しています。脚の追加比較だけは 60 fps です。体格や開始姿勢は異なります。頭の短い棒は視線の計測値ではありません。繰り返し再生では終端から先頭に戻ります。</p>
+<p>CMU Graphics Lab Motion Capture Database · Bruce Hahne による BVH 変換版。
+<a href="https://github.com/una-dinosauria/cmu-mocap/blob/09a07f54f3bbb58797325f009282d0b2048a2871/READMEFIRST.txt#L169-L183">使用条件</a>。T ポーズを除外し、初期位置・向き・床をそろえて抜粋、棒画に投影しました。</p>
+<p lang="en">The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.</p>
+</details></footer>
+<script src="data.js"></script>
+<script>
+"use strict";
+const el=id=>document.getElementById(id);
+const movie=el("frame").querySelector("video"), fps=30;
+const labels=["実測","A　初期案","B　修正版"];
+let index=0, view=2, track=matchMedia("(max-width:650px)").matches?2:3, grid=false;
+const number=n=>String(n+1).padStart(2,"0");
+const label=n=>el("mask").checked?"動作 "+number(n):studies[n].name;
+const pressed=(button,value)=>button.setAttribute("aria-pressed",String(value));
+function names(){
+  el("list").replaceChildren(); el("current").replaceChildren();
+  studies.forEach((study,i)=>{
+    const b=document.createElement("button");
+    b.innerHTML='<span class="num">'+number(i)+'</span><span>'+label(i)+'</span><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg>';
+    b.onclick=()=>select(i);
+    el("list").append(b);
+    el("current").add(new Option((el("mask").checked?"":number(i)+"　")+label(i),i));
+  });
+  heading();
+}
+function heading(){
+  const item=studies[index];
+  el("title").textContent=label(index);
+  el("count").textContent=number(index)+" / 10　 MOTION STUDY";
+  el("stamp").textContent="CMU "+item.take+"　/　"+item.seconds.toFixed(2)+" s　/　30 fps";
+  el("current").value=index;
+  [...el("list").children].forEach((b,i)=>pressed(b,i===index));
+  const masked = el("mask").checked;
+  for (const id of ["observations","movie","stamp","metrics","sequence","joins","elbows","swing","tripod"]) {
+    el(id).hidden=masked;
+  }
+  if(masked) extras.forEach(v=>v.pause());
+}
+function layout(){
+  const single=!grid && track<3;
+  const frame=el("frame");
+  frame.toggleAttribute("data-grid",grid);
+  frame.toggleAttribute("data-single",single);
+  movie.style.left=single?(-track*100)+"%":"0";
+  movie.style.top=grid?"0":(-view*100)+"%";
+  const names=single?[labels[track]]:labels;
+  el("labels").innerHTML=names.map(n=>"<span>"+n+"</span>").join("");
+  el("legend").textContent=grid?"上から 正面・側面・斜め":"頭の棒は頭部の向き";
+  for(const [id,selected] of [["angles",view],["tracks",track]]){
+    [...el(id).children].forEach((b,i)=>pressed(b,!grid && selected===i));
+  }
+  pressed(el("grid"),grid);
+}
+function showEvents(item){
+  const body=el("events");
+  body.replaceChildren();
+  item.events.forEach((row,k)=>{
+    const tr=document.createElement("tr");
+    const heading=document.createElement("th");
+    heading.textContent=k?"足滑り":"角速度";
+    heading.scope="row";
+    tr.append(heading);
+    row.forEach((event,j)=>{
+      const cell=tr.insertCell();
+      if(!event){cell.textContent="−";return}
+      const button=document.createElement("button");
+      button.disabled=true;
+      const when=document.createElement("span");
+      when.textContent=event.seconds.toFixed(2)+"s";
+      button.append(event.joint,when);
+      const speed=k?(event.value*100).toFixed(1)+" cm/s":Math.round(event.value)+" °/s";
+      button.title=labels[j]+" "+event.joint+" "+speed;
+      button.setAttribute("aria-label",button.title+"　"+when.textContent+" 付近に移動");
+      button.onclick=()=>{
+        if(el("seek").disabled)return;
+        if(track<3)track=j;
+        layout();seek(event.frame);
+        el("frame").scrollIntoView({block:"center"});
+        el("play").focus({preventScroll:true});
+      };
+      cell.append(button);
+    });
+    body.append(tr);
+  });
+}
+function drawTime(){
+  const s=studies[index].seconds;
+  const now=Math.min(s,movie.currentTime||0);
+  el("clock").textContent=now.toFixed(2)+" / "+s.toFixed(2);
+  el("seek").value=Math.min(Number(el("seek").max),Math.floor(now*fps+.0001));
+}
+function pump(){cancelAnimationFrame(raf);drawTime();if(!movie.paused)raf=requestAnimationFrame(pump)}
+function playback(){
+  el("play").setAttribute("aria-label",movie.paused?"再生":"一時停止");
+  el("play").innerHTML='<svg viewBox="0 0 24 24">'+(movie.paused?
+    '<path fill="currentColor" d="M7 4v16l12-8z"/>':'<path stroke-width="4" d="M8 5v14M16 5v14"/>')+'</svg>';
+}
+function start(){movie.play().catch(e=>{if(e.name!=="AbortError")el("error").hidden=false})}
+// Use a seekable Blob over HTTP, including simple servers without Range responses.
+let loader, objectURL, resume=false, raf;
+async function select(i){
+  resume=resume||!movie.paused;
+  loader?.abort();
+  const request=loader=new AbortController();
+  index=(i+studies.length)%studies.length;
+  const item=studies[index];
+  movie.pause();
+  el("error").hidden=true;
+  const file="media/"+item.id+".mp4";
+  let src=window.clips?.[item.id]||file;
+  el("movie").href=src;
+  el("play").disabled=el("seek").disabled=el("back").disabled=el("forward").disabled=true;
+  if(objectURL){URL.revokeObjectURL(objectURL);objectURL=null}
+  el("movie").download=item.id+".mp4";
+  el("seek").max=Math.round(item.seconds*fps)-1;
+  el("notes").innerHTML="<strong>"+item.notes[0]+"</strong><p>"+item.notes[1]+"</p><div class='stamp'>CMU "+item.take+"　/　frames "+item.first+"–"+item.last+"</div>";
+  const metrics=["ルートの水平距離 (m)","ルートの上下幅 (cm)","最大膝屈曲 (°)","最大角速度 (°/s)","推定足滑り (cm/s)"];
+  el("values").innerHTML=metrics.map((m,j)=>"<tr><th>"+m+"</th>"+item.stats.map(row=>
+    "<td>"+(row[j]*[1,100,1,1,100][j]).toFixed([2,1,1,0,2][j])+"</td>").join("")+"</tr>").join("");
+  showEvents(item);heading();layout();drawTime();playback();
+  if(!window.clips && /^https?:$/.test(location.protocol)){
+    try{
+      const response=await fetch(file,{signal:request.signal});
+      if(!response.ok)throw new Error("missing media");
+      const blob=await response.blob();
+      if(request.signal.aborted)return;
+      src=objectURL=URL.createObjectURL(blob);
+    }catch(e){
+      if(request.signal.aborted)return;
+      // Allow direct media playback where fetch is unavailable.
+    }
+  }
+  movie.src=src;
+  movie.load();
+  movie.playbackRate=Number(el("rate").value);
+  el("play").disabled=false;
+  if(resume)start();
+  resume=false;
+}
+function seek(n){
+  movie.pause();
+  const k=Math.min(Number(el("seek").max),Math.max(0,n));
+  movie.currentTime=(k+.001)/fps;
+  drawTime();
+}
+const step=by=>seek(Number(el("seek").value)+by);
+el("play").onclick=()=>movie.paused?start():movie.pause();
+el("next").onclick=()=>select(index+1);
+el("previous").onclick=()=>select(index-1);
+el("current").onchange=e=>select(Number(e.target.value));
+el("mask").onchange=names;
+el("angles").querySelectorAll("button").forEach((b,i)=>b.onclick=()=>{grid=false;view=i;layout()});
+el("tracks").querySelectorAll("button").forEach((b,i)=>b.onclick=()=>{grid=false;track=i;layout()});
+el("grid").onclick=()=>{grid=!grid;layout()};
+el("forward").onclick=()=>step(1);
+el("back").onclick=()=>step(-1);
+el("repeat").onclick=()=>{movie.loop=!movie.loop;pressed(el("repeat"),movie.loop)};
+el("rate").onchange=e=>movie.playbackRate=Number(e.target.value);
+el("seek").oninput=e=>seek(Number(e.target.value));
+const extras = [el("sample"),el("arms"),el("legs"),el("stitched"),el("knees")];
+movie.onplay=()=>{extras.forEach(v=>v.pause());playback();pump()};
+function comparison(id, video) {
+  const section=el(id);
+  video.onplay=()=>{
+    movie.pause();
+    extras.forEach(v=>{if(v!==video)v.pause()});
+  };
+  section.ontoggle=async ()=>{
+    if(!section.open){video.pause();return}
+    movie.pause();
+    if(video.hasAttribute("src")||video.dataset.loading)return;
+    video.dataset.loading="true";
+    const file="media/"+id+".mp4";
+    let src=window.clips?.[id]||file;
+    if(!window.clips && /^https?:$/.test(location.protocol)){
+      try{
+        const response=await fetch(file);
+        if(response.ok)src=URL.createObjectURL(await response.blob());
+      }catch(e){ /* fall back to direct source */ }
+    }
+    video.src=src;
+    el("download-"+video.id).href=src;
+    video.load();
+  };
+}
+comparison("sequence",el("sample"));
+comparison("elbows",el("arms"));
+comparison("tripod",el("legs"));
+comparison("joins",el("stitched"));
+const knees=el("knees");
+comparison("swing",knees);
+const cases=studies.filter(item=>item.swing);
+const peaks=[...el("peaks").children];
+function kneeDetail(index) {
+  peaks.forEach((b,i)=>pressed(b,i===index));
+  el("closeup").hidden=index<0;
+  if(index<0)return;
+  const item=cases[index],d=item.swing,left=d.joint==="LeftLeg";
+  el("knee-offset").textContent=(left?"左":"右")+"膝の位置差　"+d.offset_mm.toFixed(2)+" mm（3次元）";
+  el("closeup").querySelectorAll("svg").forEach((svg,i)=>{
+    const points=d.side_mm[i],circle=svg.querySelector("circle");
+    svg.style.color=left?"#008377":"#485a78";
+    svg.querySelector("polyline").setAttribute("points",points.map(p=>p.join(",")).join(" "));
+    circle.setAttribute("cx",points[1][0]);
+    circle.setAttribute("cy",points[1][1]);
+  });
+}
+peaks.forEach((button,i)=>button.onclick=()=>{
+  knees.pause();
+  knees.currentTime=cases[i].swing.frame/60;
+  kneeDetail(i);
+});
+let kneeRaf;
+function kneeTime(){
+  cancelAnimationFrame(kneeRaf);
+  const n=Math.min(119,Math.floor(knees.currentTime*60+.0001));
+  el("knee-seek").value=n;
+  el("knee-frame").textContent=String(n+1).padStart(3,"0")+" / 120";
+  if(!knees.paused)kneeRaf=requestAnimationFrame(kneeTime);
+}
+function kneePause(){
+  el("knee-play").textContent="再生";
+  kneeTime();
+  const n=Number(el("knee-seek").value);
+  kneeDetail(knees.paused?cases.findIndex(c=>c.swing.frame===n):-1);
+}
+knees.onloadedmetadata=()=>{
+  knees.controls=false;
+  el("knee-controls").hidden=false;
+  peaks.forEach(b=>b.disabled=false);
+};
+el("knee-play").onclick=()=>{
+  if(!knees.paused){knees.pause();return}
+  knees.play().catch(e=>{if(e.name!=="AbortError")knees.controls=true});
+};
+el("knee-seek").oninput=e=>{
+  knees.pause();
+  knees.currentTime=Number(e.target.value)/60;
+};
+knees.addEventListener("play",()=>{
+  el("knee-play").textContent="一時停止";
+  kneeDetail(-1);
+  kneeTime();
+});
+knees.onpause=kneePause;
+knees.onseeked=()=>{if(knees.paused)kneePause()};
+movie.onpause=()=>{playback();drawTime()};
+movie.onseeked=drawTime;
+movie.onerror=()=>el("error").hidden=false;
+movie.onloadeddata=()=>{
+  el("events").querySelectorAll("button").forEach(b=>b.disabled=false);
+  el("seek").disabled=el("back").disabled=el("forward").disabled=false;
+  movie.playbackRate=Number(el("rate").value);drawTime()
+};
+names();select(0);
+</script>
+</body>
+</html>
