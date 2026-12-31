@@ -12,7 +12,7 @@ from scipy.ndimage import gaussian_filter1d
 
 from .kinematics import Limb, solve_two_bone
 from .model import Clip, Rig
-from .rotation import axis_angle, inv, mul, rotate
+from .rotation import axis_angle, inv, mix, mul, rotate
 from .timeline import sample, smooth
 
 ACTIONS = {
@@ -123,14 +123,20 @@ class Score:
             arc = np.sin(np.pi * phase) ** 2
             if self.detailed and self.action == "run_brake" and h > 0.14:
                 # Fold the heel early, then extend the shank ahead for braking.
-                arc = np.sin(np.pi * phase**0.78) ** 2
-                w = smooth((phase - 0.1) / 0.9)
+                arc = 0.63 * np.sin(np.pi * phase**0.87) ** 2
+                w = smooth((phase - 0.03) / 0.97)
+            if self.detailed and self.action in ("weary", "carry", "walk_stop"):
+                # Let the toes clear before most of the travel.
+                u = smooth(phase)
+                w = 0.3 * u + 0.7 * smooth(u)
+                if self.action == "weary":
+                    arc *= 1.2
             x = x + (nx - x) * w
             z = z + (nz - z) * w
             heading = heading + (yaw - heading) * w
             height += h * arc
             if self.detailed:
-                angle += min(37, h * 144) * arc * (1 - smooth((phase - 0.34) / 0.55))
+                angle += min(26, h * 144) * arc * (1 - smooth((phase - 0.34) / 0.55))
                 if (
                     self.action in ("walk_stop", "run_brake", "carry", "weary", "stumble")
                     and h > 0.045
@@ -194,7 +200,7 @@ class Score:
             )
             self.step(
                 1,
-                (0.078, 0.31, 0),
+                (0.078, 0.274, 0),
                 [
                     (0.175, 0.58, 0.078, 1.93, 0, 0.34),
                     (0.82, 1.26, HIP, 2.84, 4, 0.22),
@@ -229,12 +235,18 @@ class Score:
         left, right = self.feet[1], self.feet[-1]
         reach = right.position[:, 2] - left.position[:, 2]
         phase = np.clip(reach / (0.81 if run else 0.55), -1, 1)
+        follow = phase
+        if self.detailed:
+            rate = 1 / (t[1] - t[0])
+            phase = gaussian_filter1d(phase, max(0.5, 0.042 * rate), mode="nearest")
+            lag = 0.042 if run else 0.074
+            follow = np.interp(t - lag, t, phase)
         # Transfer weight toward the leg opposite the swinging heel.
         shift = right.position[:, 1] - left.position[:, 1]
         if run:
             self.y = curve(
                 t,
-                (0, 1.03),
+                (0, 0.99),
                 (0.095, 0.918),
                 (0.22, 1.05),
                 (0.38, 0.911),
@@ -252,27 +264,50 @@ class Score:
             self.y = 1.023 - 0.037 * phase**2 - (0.026 if tired else 0)
         if self.detailed:
             self.x = (0.02 if run else 0.043) * np.tanh(shift / (0.18 if run else 0.065))
+            if tired:
+                self.y += 0.009 * np.sin(t * 2 * np.pi / 0.66 - 0.8)
             self.yaw = phase * (5 if carry else 7)
-            self.twist = -phase * (7 if carry else 15)
+            self.twist = -follow * (7 if carry else 15)
             self.roll = -self.x * 66
             self.head_yaw = -0.72 * (self.yaw + self.twist)
             self.nod = 18 + 4 * np.sin(2.9 * t) if tired else (5 if carry else -self.pitch * 0.5)
+            if carry:
+                self.pitch = 9 + 1.5 * np.sin(5.66 * t)
+                self.nod = 6 + 1.8 * np.sin(4 * t)
+            if tired:
+                self.roll += 2.1 * np.sin(4.76 * t + 0.4)
         for sign in SIDES:
             if run:
                 fast = 1 - smooth((t - 0.55) / 1.3)
+                drive = phase * (15 + 34 * fast)
+                if self.detailed:
+                    fast = 1 - smooth((t - 0.68) / 1.34)
+                    drive = 34 * follow + 9 * np.cos(9.2 * t - 2.7) * pulse(t, 1.58, 0.34)
                 self.arm[sign] = (
-                    -10 - 26 * fast + sign * phase * (15 + 34 * fast),
+                    -10 - 22 * fast + sign * drive,
                     9 + 3 * fast,
                     17 + 62 * fast,
                 )
             elif carry:
                 self.arm[sign] = (-7, 12, 91)
                 dy = 0.008 * np.sin(11 * t - 0.45) if self.detailed else 0.0
-                self.hands[sign] = xyz(self.x + sign * 0.193, self.y + 0.072 + dy, self.z + 0.402)
+                if self.detailed:
+                    # Keep a nearly level forearm and a common grip frame despite roll.
+                    self.hands[sign] = xyz(
+                        0.66 * self.x + sign * 0.216, self.y + 0.143 + dy, self.z + 0.4
+                    )
+                else:
+                    self.hands[sign] = xyz(
+                        self.x + sign * 0.193, self.y + 0.072 + dy, self.z + 0.402
+                    )
             elif tired:
-                self.arm[sign] = (-5 + sign * phase * 7, 5, 10)
+                drive = (follow * 14 + 1.5 * np.sin(t * 4.7)) if self.detailed else phase * 7
+                self.arm[sign] = (-5 + sign * drive, 6, 11 + sign * 2 * phase)
             else:
-                self.arm[sign] = (-9 + sign * phase * 25, 7, 18 + 6 * sign * phase)
+                drive = phase * 25
+                if self.detailed:
+                    drive = follow * 18 + 6 * pulse(t, 2.37, 0.112) - 3 * pulse(t, 2.61, 0.10)
+                self.arm[sign] = (-9 + sign * drive, 7, 18 + 6 * sign * phase)
 
     def stationary(self):
         t = self.t
@@ -340,7 +375,7 @@ class Score:
                 (2.48, 0.018),
                 (3.2, 0.01),
             )
-            self.y = 1.035 - 0.562 * depth
+            self.y = 1.035 - (0.583 if self.detailed else 0.562) * depth
             self.z = -0.174 * depth
             self.pitch = curve(
                 t, (0, 3), (0.37, 16), (0.94, 62), (1.24, 60), (1.95, 10), (2.2, 2), (3.2, 4)
@@ -354,14 +389,15 @@ class Score:
             for sign in SIDES:
                 self.arm[sign] = (12, 7, 14)
                 self.hands[sign] = xyz(
-                    sign * (0.24 - 0.046 * grip),
+                    sign * (0.24 - (0.024 if self.detailed else 0.046) * grip),
                     curve(
                         t,
                         (0, 0.91),
                         (0.31, 0.89),
                         (0.74, 0.54),
-                        (1.053, 0.275),
-                        (1.245, 0.275),
+                        (1.053, 0.246 if self.detailed else 0.275),
+                        (1.26, 0.246 if self.detailed else 0.275),
+                        (1.66, 0.716 if self.detailed else 0.609),
                         (2.07, 1.104),
                         (2.31, 1.156),
                         (2.57, 1.112),
@@ -382,10 +418,11 @@ class Score:
         t = self.t
         start, end = 1.37, 1.83
         v = 9.81 * (end - start) / 2
+        apex_base = 1.054 if self.detailed else 1.08
         # Match position and velocity across toe-off and landing.
         self.y = CubicHermiteSpline(
             [0, 0.63, 0.85, 1.14, start, end, 2.035, 2.55, 2.77, 3.0],
-            [1.032, 1.032, 1.046, 0.81, 1.08, 1.08, 0.83, 1.035, 1.024, 1.03],
+            [1.032, 1.032, 1.038, 0.81, apex_base, apex_base, 0.83, 1.035, 1.024, 1.03],
             [0, 0, 0, 0, v, -v, 0, 0, 0, 0],
         )(t)
         self.pitch = curve(
@@ -395,10 +432,22 @@ class Score:
         phase = np.clip((t - start) / (end - start), 0, 1)
         fold = np.sin(np.pi * phase) ** 2
         roll = curve(t, (0, 0), (1.25, 0), (start, 24), (1.54, 30), (end, 22), (1.952, 0), (3, 0))
+        if self.detailed:
+            roll = curve(
+                t,
+                (0, 0),
+                (1.239, 0),
+                (start, 24),
+                (1.536, 32),
+                (1.74, 34),
+                (end, 28),
+                (1.962, 0),
+                (3, 0),
+            )
         for sign, foot in self.feet.items():
             foot.contact = (t <= start) | (t >= end)
             foot.pitch = roll
-            foot.position[:, 1] += np.where(foot.contact, 0.0, self.y - 1.08 + 0.076 * fold)
+            foot.position[:, 1] += np.where(foot.contact, 0.0, self.y - apex_base + 0.076 * fold)
             foot.position[:, 2] -= 0.133 * fold
             swing = curve(
                 t,
@@ -413,12 +462,34 @@ class Score:
                 (2.81, -5),
                 (3, -9),
             )
-            self.arm[sign] = (swing, 11 + 12 * fold, 17 + 11 * fold)
+            if self.detailed:
+                swing = curve(
+                    t,
+                    (0, -9),
+                    (0.7, 7),
+                    (1.058, -47),
+                    (1.419, 118),
+                    (1.6, 134),
+                    (1.9, 80),
+                    (2.07, 51),
+                    (2.49, -23),
+                    (2.826, -5),
+                    (3, -9),
+                )
+            self.arm[sign] = (
+                swing,
+                (11 + 12 * fold) * np.cos(np.deg2rad(swing)) if self.detailed else 11 + 12 * fold,
+                17 + 11 * fold,
+            )
 
     def turn(self):
         t = self.t
-        self.step(1, (0.107, 0, 5), [(0.56, 0.91, 0.034, -0.119, 89, 0.066)])
-        self.step(-1, (-0.107, 0, -5), [(0.97, 1.27, 0.045, 0.109, 98, 0.071)])
+        self.step(
+            1, (0.107, 0, 5), [(0.56, 0.91, -0.022 if self.detailed else 0.034, -0.119, 89, 0.066)]
+        )
+        self.step(
+            -1, (-0.107, 0, -5), [(0.97, 1.27, 0.099 if self.detailed else 0.045, 0.118, 98, 0.071)]
+        )
         self.yaw = curve(t, (0, 0), (0.46, 2), (0.79, 37), (1.1, 83), (1.38, 97), (1.8, 94))
         self.x = curve(t, (0, 0), (0.62, -0.05), (0.96, 0.033), (1.41, 0.061), (1.8, 0.041))
         self.y = 1.03 - 0.051 * pulse(t, 0.68, 0.16) - 0.04 * pulse(t, 1.055, 0.13)
@@ -433,6 +504,7 @@ class Score:
                 - chest
             )
             self.nod = curve(t, (0, 11), (0.27, 8), (0.53, -6), (1.06, 0), (1.8, -3))
+            self.pitch += 6 * pulse(t, 0.587, 0.18) + 8 * pulse(t, 1.45, 0.225)
             self.roll = 3 * np.sin(t * 7) * pulse(t, 0.855, 0.44)
         for sign in SIDES:
             self.arm[sign] = (
@@ -483,7 +555,13 @@ class Score:
             self.head_yaw = (
                 curve(t, (0, 5), (0.61, 28), (1.1, 26), (1.81, 91), (3.6, 90)) - self.yaw
             )
-            self.twist = 0.39 * self.head_yaw
+            self.yaw = curve(t, (0, 0), (1, 2), (1.68, 13), (2.37, 83), (2.95, 93), (3.6, 90))
+            self.twist = curve(t, (0, 0), (1.14, 4), (1.57, 31), (2.23, 88), (3.6, 90)) - self.yaw
+            self.head_yaw = (
+                curve(t, (0, 3), (0.68, 21), (1.22, 19), (1.75, 91), (3.6, 90))
+                - self.yaw
+                - self.twist
+            )
             self.roll = -5 * np.sin(2 * np.pi * t)
         for sign in SIDES:
             self.arm[sign] = (
@@ -499,7 +577,7 @@ class Score:
             (HIP, 0, 2),
             [
                 (0.19, 0.57, 0.095, 0.465, 2, 0.105),
-                (0.978, 1.284, 0.195, 1.493, 6, 0.182),
+                (1.025, 1.284, 0.195, 1.493, 6, 0.182),
                 (1.794, 2.156, 0.112, 2.246, 4, 0.101),
             ],
         )
@@ -507,8 +585,8 @@ class Score:
             -1,
             (-HIP, -0.113, -4),
             [
-                (0.66, 0.859, -0.087, 0.594, -6, 0.062),
-                (0.92, 1.035, -0.104, 0.826, -9, 0.031),
+                (0.602, 0.821, -0.087, 0.506 if self.detailed else 0.594, -6, 0.062),
+                (0.88, 1.025, -0.104, 0.826, -9, 0.031),
                 (1.31, 1.733, -0.069, 1.883, -5, 0.153),
             ],
         )
@@ -631,6 +709,13 @@ class Score:
             c.local = ik.local
             c.local[:, rig.index(side + "ToeBase")] = orientation(0, -np.maximum(foot.pitch, 0))
             c.contacts[side + "ToeBase"] = foot.contact
+            if self.detailed and self.action == "sit_rise":
+                # Briefly rest the hands on the thighs. Blend out before rising.
+                target = c.fk()[0][:, rig.index(side + "Leg")] + [sign * 0.028, 0.065, -0.127]
+                arm = Limb(side + "Arm", side + "ForeArm", side + "Hand")
+                rest = solve_two_bone(c, arm, target, pole=[sign * 0.45, -0.6, -1])
+                weight = smooth((self.t - 1.05) / 0.409) * (1 - smooth((self.t - 1.947) / 0.338))
+                c.local = mix(c.local, rest.local, weight[:, None])
             if sign in self.hands:
                 arm = Limb(side + "Arm", side + "ForeArm", side + "Hand")
                 shoulder = c.fk()[0][:, rig.index(arm.base)]

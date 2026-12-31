@@ -1,0 +1,10 @@
+# 収録物
+
+このディレクトリの BVH は Motion Forge で曲線・歩順・関節拘束から手続き生成したもの。個別の実測系列、第三者のリグ・メッシュは含まない。既定の `generate` は 60 Hz、長さ m、Y 上、+Z 正面、26 点（末端含む）、局所回転 ZXY。ファイル名から同じ名前で再生成できる。
+
+```sh
+motion-forge generate pickup -o pickup.json
+motion-forge edit pickup.json --mirror --speed .9 -o take.bvh
+```
+
+BVH に書かれない ToeBase 接地・履歴は JSON を生成して利用する。各クリップの最終サンプルは終端時刻を含む。再生成と往復検査は `python -m research.benchmark --assets`。四脚・六脚の簡略機構は `motion-forge generate quadruped` または `tripod` と `-o ファイル名.json` で生成する。物体、衝突、実機制御、力の計算は含まない。商用ライセンスをここで新たに付与しない。
