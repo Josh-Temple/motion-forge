@@ -1,0 +1,44 @@
+"""Offline consistency of the public manifests, clips and portable viewer inputs."""
+
+import json
+from pathlib import Path
+
+import numpy as np
+
+from motion_forge import load
+from motion_forge.authoring import ACTIONS, generate
+from motion_forge.catalog import search
+from research.viewer import build, read
+
+
+def test_study_manifest_is_complete():
+    entries = search()
+    main = [r for r in entries if r["role"] != "context"]
+    assert len(main) >= 50
+    assert len({r["take"] for r in entries}) == len(entries)
+    measured = {r["take"]: r for r in read("measured")}
+    assert set(measured) == {r["take"] for r in entries}
+    for entry in entries:
+        row = measured[entry["take"]]
+        assert all(row[k] == v for k, v in entry.items())
+        assert int(row["frames"]) == int(entry["last"]) - int(entry["first"]) + 1
+    for name in ACTIONS:
+        assert sum(r["action"] == name for r in main) >= 2
+
+
+def test_packaged_video_and_motion_match_reports():
+    media = {r["action"]: r for r in read("video")}
+    script = Path("viewer/data.js").read_text(encoding="utf-8")
+    studies = json.loads(script.removeprefix("const studies=").removesuffix(";\n"))
+    assert studies == build()
+    assert list(ACTIONS) == [s["id"] for s in studies]
+    for study in studies:
+        name = study["id"]
+        row = media[name]
+        assert int(row["frames"]) == round(study["seconds"] * 30)
+        assert row["take"] == study["take"]
+        assert int(row["bytes"]) == Path(f"viewer/media/{name}.mp4").stat().st_size
+        motion = load(f"assets/{name}.bvh")
+        original = generate(name)
+        ids = [motion.rig.index(k) for k in original.rig.names]
+        np.testing.assert_allclose(original.fk()[0], motion.fk()[0][:, ids], rtol=0, atol=1e-8)

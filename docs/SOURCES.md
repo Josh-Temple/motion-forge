@@ -9,7 +9,7 @@
 > The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 
 - [本家](https://mocap.cs.cmu.edu/)の ASF/AMC を Bruce Hahne が MotionBuilder 向け BVH に変換（2010）。[una-dinosauria ミラーの利用条件 L169–183](https://github.com/una-dinosauria/cmu-mocap/blob/09a07f54f3bbb58797325f009282d0b2048a2871/READMEFIRST.txt#L169-L183)で商用・研究利用、変換の追加制約なしを確認。本家には直接接続できず。**○ / ○ / △**。原本の再配布や再許諾は行わない。CC0 とみなさない。論文の書誌連絡を希望する旨の記載あり。
-- ミラー 2,548 BVH（2,181 固有 Git blob）。公称 120 Hz、今回 31 関節＋末端 7。歩走・跳躍・演技・日常作業。採用は [固定 64 窓](../src/motion_forge/data/study.csv)。T ポーズ除去、単位換算、初期方位・床補正、時間切出し、要約、投影・間引きした棒画動画に加工。原軌道は含めない。
+- ミラー 2,548 BVH（2,181 固有 Git blob）。公称 120 Hz、今回 31 関節＋末端 7。歩走・跳躍・演技・日常作業。採用は [固定 73 窓](../src/motion_forge/data/study.csv)。T ポーズ除去、単位換算、初期方位・床補正、時間切出し、要約、投影・間引きした棒画動画に加工。原軌道は含めない。
 
 **[100STYLE](https://www.ianxmason.com/100style/)** — Ian Mason, Sebastian Starke, Taku Komura (2022), [Real-Time Style Modelling of Human Locomotion via Feature-Wise Transformations and Local Motion Phases](https://doi.org/10.1145/3522618). [作者の宣言](https://github.com/ianxmason/local-phases/blob/f779488480182ba756db691c607893a8db558605/ReadMe.md#licensing)と [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) に従い **○ / ○ / ○**（クレジット、ライセンス、出典、改変表示、追加制限なし）。作者ページは直接接続不可。データと AI4Animation コード、Y Bot、他の変換版のモデルは別条件。
 

@@ -86,7 +86,7 @@ def build():
                 first=int(ref["first"]),
                 last=int(ref["last"]),
                 stats=stats,
-                notes=NOTES[key],
+                notes=list(NOTES[key]),
             )
         )
     return data
