@@ -5,17 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#142d2b">
 <title>Motion Forge · 視認テスト</title>
+<link rel="stylesheet" href="site.css">
 <style>
-*{box-sizing:border-box}
-:root{--ink:#172d2c;--sub:#536766;--line:#cfdad4;--accent:#006a5b;--paper:#f8faf9}
-body{margin:0;background:#eff3ef;color:var(--ink);font:15px/1.65 system-ui,-apple-system,"Hiragino Sans","Noto Sans CJK JP",sans-serif}
-header{background:#142d2b;color:white}
-header div,main{width:min(930px,93%);margin:auto}
-header div,.row,.choices{display:flex;align-items:center;gap:10px}
-header div{height:58px}
-svg{width:29px;stroke:#81e8c8;stroke-width:2.6;fill:none}
-strong{font-size:19px;letter-spacing:-.6px}
+main{width:min(930px,93%);margin:auto}
+.row,.choices{display:flex;align-items:center;gap:10px}
 #step{margin-left:auto;font:600 14px ui-monospace,monospace;color:#bceadd}
+body.testing .top nav{display:none}
 progress{display:block;appearance:none;border:none;height:4px;width:100%;accent-color:var(--accent)}
 progress::-webkit-progress-bar{background:#c7d9d3}
 progress::-webkit-progress-value{background:#12a78b}
@@ -24,10 +19,10 @@ main{padding:18px 0 32px}
 h1,h2{font-size:clamp(22px,4vw,30px);line-height:1.35;margin:.3em 0 .7em}
 ol{padding-left:1.3em}
 li{padding:3px 0}
-.note{font-size:13px;color:var(--sub)}
+.note{font-size:13px;color:var(--muted)}
 .kicker{letter-spacing:.11em;font-weight:700;font-size:12px;color:var(--accent)}
-button,a,input{font:inherit;touch-action:manipulation}
-button,a{background:white;font-size:14px;font-weight:650;cursor:pointer;color:var(--ink);border:1px solid var(--line);border-radius:9px;min-height:44px;padding:7px 15px}
+main button,main a,main input{font:inherit;touch-action:manipulation}
+main button,main a{background:white;font-size:14px;font-weight:650;cursor:pointer;color:var(--ink);border:1px solid var(--line);border-radius:9px;min-height:44px;padding:7px 15px}
 button[aria-pressed=true],.primary,input:checked+span{background:var(--accent);color:white;border-color:var(--accent)}
 .primary{display:inline-block;min-width:120px;text-align:center;text-decoration:none}
 button:disabled{opacity:.45;cursor:default}
@@ -42,7 +37,7 @@ canvas{width:100%;height:auto;display:block}
 video{position:absolute;top:0;left:0;opacity:0;pointer-events:none;width:2px;height:2px}
 #track{position:relative;height:4px;border-radius:4px;background:var(--line);flex:1;overflow:hidden}
 #cursor{height:100%;background:var(--accent);width:0}
-#status{font-size:13px;color:var(--sub);min-height:22px}
+#status{font-size:13px;color:var(--muted);min-height:22px}
 #issue{color:#91310b}
 form{padding-top:15px}
 input[type=text]{width:100%;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink);font-size:16px;min-height:46px;padding:8px 12px;margin:6px 0}
@@ -53,25 +48,55 @@ legend{padding:0 0 7px}
 .choices input{position:absolute;inset:0;opacity:0;cursor:pointer;margin:0;width:100%;height:100%}
 .choices span{display:grid;place-items:center;text-align:center;border-radius:9px;border:1px solid var(--line);background:white;min-height:44px;font-weight:600;font-size:14px}
 .choices label:nth-child(2){flex:1.6}
-#end{padding:7px 10px;background:none;color:var(--sub);border:none;font-size:13px}
+#end{padding:7px 10px;background:none;color:var(--muted);border:none;font-size:13px}
 #finish{overflow-wrap:anywhere}
 #finish li{font-size:14px}
 [hidden]{display:none!important}
 @media(max-width:625px){
- header div{height:45px}main{padding-top:10px}.page{margin:2vh auto}
+ main{padding-top:10px}.page{margin:2vh auto}
  .panels{grid-template-columns:1fr;gap:4px;margin:7px 0}
  figure{width:min(100%,43vh);margin:auto}
  .row,.choices{gap:6px}#angle button{padding:6px 11px}
  #status{flex:1 1 100%}#end{padding-right:0}
  .primary{min-width:102px}figcaption{top:6px;left:8px}
 }
+#save-choice{display:flex;align-items:center;gap:10px;cursor:pointer;font-size:14px;font-weight:600;min-height:44px}
+#save-choice input{height:19px;width:19px;flex-shrink:0;margin:0}
+#pending,#totals{padding:14px;background:#e7f5ef;border-radius:10px;font-size:14px;margin:14px 0}
+#pending p,#totals p{margin:0 0 8px}
+#issue button,#discard{margin-left:4px}
+#private{color:#91310b}
+#answer-link,#unknown{font-size:13px;padding-inline:9px;color:var(--accent)}
+#unknown{background:none;border:0}
+#answer .row:first-child{gap:0}
+#finish details{margin-top:16px}
+#finish summary{cursor:pointer;padding:12px 0;color:var(--accent);font-weight:600}
+#finish a:not(.primary){text-decoration:none;display:inline-flex;align-items:center}
+@media(max-width:625px){
+ #intro,#finish{padding:16px}
+ figure{width:min(100%,max(135px,calc(66svh - 148px)))}
+ #status{font-size:12px}
+ .choices span{font-size:13px}
+ #answer .row:first-child{gap:4px}
+}
+@media(max-height:500px) and (min-width:540px) and (orientation:landscape){
+ main{padding-top:6px}
+ .panels{grid-template-columns:1fr 1fr;margin:5px auto;width:min(100%,max(325px,calc(266svh - 442px)))}
+ figure{width:100%;margin:0}
+ #status{flex:auto}
+}
 </style>
 </head>
 <body>
-<header><div><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M4 25 11 10l7 16 7-16 7 15"/></svg>
-<strong>Motion Forge</strong><span id="step">視認テスト</span></div></header>
+<header class="top"><div>
+<span class="brand" lang="en"><svg class="logo" viewBox="0 0 36 36" aria-hidden="true"><path d="M4 25 11 10l7 16 7-16 7 15"/><g fill="#142d2b"><circle cx="11" cy="10" r="3"/><circle cx="25" cy="10" r="3"/><circle cx="18" cy="26" r="3"/></g></svg>Motion Forge</span>
+<span class="tag">PHASE 01</span>
+<nav aria-label="メニュー"><a href="index.html">比較</a><a href="studio.html">編集</a><a aria-current="page" href="review.html">視認テスト</a></nav>
+<span id="step" aria-live="polite" hidden>視認テスト</span>
+</div></header>
 <progress id="progress" max="12" value="0" aria-label="記入済み" hidden></progress>
 <main>
+<p id="private" class="note" role="status" hidden></p>
 <section id="intro" class="page">
 <div class="kicker">視認テスト　/　12 組</div>
 <h1>どう動いて見えますか</h1>
@@ -81,8 +106,17 @@ legend{padding:0 0 7px}
 <li>何をしているように見えたか、短く書いてください。</li>
 <li>より自然に見えた方を選びます。差が分からない場合は、そのまま答えられます。</li>
 </ol>
-<p class="note">回答を外部に送信しません。終了後にこの端末に保存できます。ページを閉じると未保存の回答は消えます。個人情報は書かないでください。</p>
+<p class="note">回答を外部に送信しません。全問の終了後に保存できます。個人情報は書かないでください。</p>
+<div id="fresh">
+<label id="save-choice"><input type="checkbox" id="remember" autocomplete="off">再読み込み後もこのタブで再開する</label>
+<p class="note" id="privacy">選択時だけ、確定した回答と出題順をこのタブに一時保存します。中止・全問終了で削除します。選択しない場合、再読み込みで回答は消えます。</p>
 <button type="button" class="primary" id="begin">開始する</button>
+</div>
+<div id="pending" hidden>
+<p id="resume-info"></p>
+<button type="button" class="primary" id="resume">続きを開く</button>
+<button type="button" id="discard">回答を消す</button>
+</div>
 </section>
 <section id="trial" hidden>
 <div class="row"><div id="angle" role="group" aria-label="視点">
@@ -94,10 +128,10 @@ legend{padding:0 0 7px}
 <figure><canvas width="400" height="300" aria-label="動き 2"></canvas><figcaption>2</figcaption></figure>
 </div>
 <div class="row"><button type="button" id="watch" class="primary" disabled>再生する</button>
-<div id="track"><div id="cursor"></div></div><span id="status" aria-live="polite"></span></div>
-<p id="issue" role="alert" hidden>動画を再生できません。H.264 対応のブラウザか動画埋め込み版でお試しください。</p>
+<div id="track"><div id="cursor"></div></div><button id="answer-link" hidden>回答へ ↓</button><span id="status" aria-live="polite"></span></div>
+<p id="issue" role="alert" hidden>動画を再生できません。通信環境と H.264 への対応をご確認ください。<button id="retry">再試行</button></p>
 <form id="answer" autocomplete="off" hidden>
-<label for="description">何をしているように見えましたか</label>
+<div class="row"><label for="description">何をしているように見えましたか</label><button type="button" id="unknown">「不明」を入力</button></div>
 <input type="text" id="description" maxlength="180" required placeholder="分からない場合は「不明」と入力">
 <fieldset><legend>どちらがより自然に見えましたか</legend>
 <div class="choices"><label><input type="radio" name="preference" value="1" required><span>1</span></label>
@@ -114,10 +148,13 @@ legend{padding:0 0 7px}
 <div class="kicker">視認テスト　/　完了</div>
 <h2>12 組の回答を記録しました</h2>
 <p class="note">保存する JSON には、自由記述、選択、確信度、再生視点と各組の対応が入ります。外部には送信されません。</p>
+<div class="row">
 <a download="motion-forge-review.json" id="export" class="primary">回答を保存</a>
+<a href="index.html">動作比較に戻る</a>
+</div>
 <details><summary>各組の対応と自分の回答を見る</summary>
 <p class="note">A は初期案、B は改善案です。同じ動きの組も含みます。選択に正解や点数はありません。</p>
-<ol id="reveal"></ol></details>
+<div id="totals"></div><ol id="reveal"></ol></details>
 </section>
 </main>
 <script src="data.js"></script>

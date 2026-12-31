@@ -38,7 +38,10 @@ def inspect(page, folder, desktop, keep=None):
     page.once("dialog", lambda dialog: dialog.accept())
     page.click("#end")
     assert page.is_visible("#intro") and page.evaluate("answers===null")
+    if desktop:
+        page.check("#remember")
     page.click("#begin")
+    original_order = page.evaluate("trials.map(t=>[t.item.id,t.pair])")
     for i in range(12):
         page.wait_for_function("source.readyState>=2")
         check_hidden()
@@ -55,6 +58,10 @@ def inspect(page, folder, desktop, keep=None):
         if keep and i == 0:
             page.screenshot(path=keep / ("wide.png" if desktop else "phone.png"), full_page=True)
         if not i:
+            page.click("#answer-link")
+            assert page.evaluate("document.activeElement===byId('description')")
+            page.click("#unknown")
+            assert page.input_value("#description") == "不明"
             page.locator("#angle button").nth(2).click()
             page.click("#watch")
             page.wait_for_function("source.ended && watched.length===2")
@@ -74,6 +81,17 @@ def inspect(page, folder, desktop, keep=None):
         page.locator("input[name=preference]").nth(i % 3).check()
         page.locator("input[name=confidence]").nth(1).check()
         page.click("#submit")
+        if desktop and i == 4:
+            assert page.evaluate("JSON.parse(sessionStorage.getItem(key)).answers.length") == 5
+            page.reload()
+            check_hidden()
+            assert not page.is_visible("#begin") and page.is_visible("#resume")
+            assert "test <b>" not in page.inner_text("body")
+            page.click("#resume")
+            assert page.evaluate("trials.map(t=>[t.item.id,t.pair])") == original_order
+            assert page.evaluate("answers.length") == 5
+    if desktop:
+        assert page.evaluate("sessionStorage.getItem(key)===null")
     assert page.is_visible("#finish") and page.locator("#reveal b").count() == 0
     with page.expect_download() as d:
         page.click("#export")
@@ -83,6 +101,10 @@ def inspect(page, folder, desktop, keep=None):
     assert payload["protocol"] == "motion-forge-review/1"
     rows = payload["answers"]
     totals = summarize([payload])
+    text = page.text_content("#totals")
+    by_choice = totals["preferences_by_action"].values()
+    for key, label in (("A", "A"), ("B", "B"), ("unsure", "差は不明")):
+        assert f"{label} {sum(counts[key] for counts in by_choice)}" in text
     assert totals["sessions"] == 1 and "test <b>" not in json.dumps(totals)
     assert len(rows) == 12
     assert {r["action"] for r in rows if r["pair"] in ("AB", "BA")} == set(ACTIONS)
@@ -95,6 +117,56 @@ def inspect(page, folder, desktop, keep=None):
         assert row["views"] == (
             ["front", "oblique"] if not i else [["front"], ["side"], ["oblique"]][i % 3]
         )
+    assert not errors, errors
+
+
+def interrupted(page, url):
+    page.set_default_timeout(8000)
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto(url)
+    assert not page.is_checked("#remember")
+    page.evaluate("sessionStorage.setItem(key,JSON.stringify({order:[[]]}))")
+    page.reload()
+    assert page.is_visible("#private") and page.is_visible("#begin")
+    assert page.evaluate("sessionStorage.getItem(key)===null")
+    pattern = "**/media/*.mp4"
+    page.route(pattern, lambda route: route.abort())
+    page.click("#begin")
+    page.wait_for_selector("#retry")
+    page.unroute(pattern)
+    page.click("#retry")
+    page.wait_for_function("source.readyState>=2 && byId('issue').hidden")
+    page.click("#watch")
+    page.wait_for_function("source.currentTime>.2")
+    page.click("#watch")
+    assert page.evaluate("source.paused && form.hidden")
+    page.locator("#angle button").first.click()
+    assert page.evaluate("source.currentTime===0 && watched.length===0")
+    page.click("#watch")
+    page.wait_for_function("source.ended && !form.hidden")
+    page.fill("#description", "   ")
+    page.locator("input[name=preference]").nth(1).check()
+    page.locator("input[name=confidence]").first.check()
+    page.click("#submit")
+    assert page.evaluate("answers.length===0")
+    page.click("#unknown")
+    page.click("#submit")
+    assert page.evaluate("answers.length===1 && sessionStorage.getItem(key)===null")
+    page.reload()
+    assert page.is_hidden("#resume")
+    page.check("#remember")
+    page.click("#begin")
+    page.click("#watch")
+    page.wait_for_function("source.ended && !form.hidden")
+    page.click("#unknown")
+    page.locator("input[name=preference]").nth(1).check()
+    page.locator("input[name=confidence]").first.check()
+    page.click("#submit")
+    assert page.evaluate("sessionStorage.getItem(key)!==null")
+    page.once("dialog", lambda d: d.accept())
+    page.click("#end")
+    assert page.evaluate("sessionStorage.getItem(key)===null")
     assert not errors, errors
 
 
@@ -119,6 +191,12 @@ def main():
             inspect(page, folder, width > 625, args.screenshots)
             print(width, "12 synthetic entries and 13 normal-speed playbacks checked", flush=True)
             page.close()
+        page = browser.new_page(
+            viewport=dict(width=320, height=640), has_touch=True, is_mobile=True
+        )
+        interrupted(page, url + "review.html")
+        print("320 retry, pause, validation, memory only and session cancellation OK")
+        page.close()
         browser.close()
 
 
