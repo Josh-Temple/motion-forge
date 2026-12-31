@@ -52,10 +52,29 @@ Blender で補正前後の 6 組を比べる場合は [17 アクション版の�
 python -m pip install -e '.[viewer-test]'
 python -m research.check_viewer --chromium /usr/bin/chromium
 python -m research.check_review --chromium /usr/bin/chromium
-python -m research.viewer --portable ../motion-forge.html --review ../motion-forge-review.html
+python -m research.viewer --portable ../motion-forge.html --review ../motion-forge-review.html --studio ../motion-forge-studio.html
 ```
 
 Chromium は H.264 対応版。テスト中だけ 127.0.0.1 の一時ポートで viewer を配信し、ディレクトリ版と埋め込み版の両方で再生と操作を確認する。単体 HTML の出力先はリポジトリ外を指定。端末のプレビューアがスクリプトを無効化する場合は、動画単体または通常のブラウザで確認する。
+
+## ブラウザでの編集と配布検査
+
+[スタジオ](../viewer/studio.html) のタイムラインは素材の全コマを 1 から表示。数値欄の開始・終了を両方含む。MP4 の 30 fps と自作 BVH の 60 fps のコマは、先頭時刻をそろえた上で変換する。例えば比較の 17 コマ目は編集の 33 コマ目。逆向きに戻るときは最も近い比較コマに丸め、映像の終了位置を超えないようにする。編集結果を自動的に比較用の映像へ反映する機能はない。
+
+- 読み込みは Y 上・+Z 正面と仮定。ヘッダー、ボーン順、チャンネル順、数値の長さ単位を保持。変換済みの姿勢を保存する。速さ変更は標本数を維持し Frame Time を割る。0.25〜2 倍。秒数は最初と最後の標本時刻の差。開始時刻のルート位置は素材のまま。逆順の妥当性やループ端、床・衝突は補正しない。
+- 左右反転は対応する Left / Right 名、対称なオフセット、同一の親子構造とチャンネル順の場合のみ。X 位置と Y / Z 回転の符号を変えて左右を交換。自作 11 本では Python の反転と照合。手元の素材の利用権と単位は各自で確認する。手元の BVH はアップロードしない。ファイル選択の上限と操作は画面下の「使い方とファイルの扱い」を参照。
+- カメラを回し、関節、表示量、確認時刻を選べる。高さは世界 Y、水平速度は素材全区間の XZ 位置の中央差分（端点は片側）から計算する。床高・接地・力を実測した値ではない。緑の範囲の外も表示する。逆順や速度調整を保存した後は Python で再読して評価する。
+
+以下はローカル検査用。FFmpeg、Blender、Chromium と viewer-test 依存を使用する。公開用の出力先は新規ディレクトリをリポジトリ外に指定。配布用のビルドと検査は GitHub 設定を変更せず、push もしない。
+
+```sh
+python -m research.check_studio --chromium /usr/bin/chromium
+python -m research.check_flow --all --chromium /usr/bin/chromium
+python -m research.pages ../motion-forge-site
+python -m research.check_pages ../motion-forge-site --chromium /usr/bin/chromium
+```
+
+公開候補は [対象一覧](pages.py) の 42 ファイル。3 画面、静的スクリプト・スタイル、比較動画、自作 BVH、出典、加工した通し映像と Blender ライブラリだけを使用する。素材の生データ、回答 JSON、調査用キャッシュ、端末のファイルを入れない。ソースの版を参照するため、確定したコミットで生成する。GitHub Pages は gh-pages のルートを参照。通常の機能ブランチの更新では変わらない。公開時はライセンス台帳と対象の差分を確認し、ビルド結果と対象コミットを照合する。
 
 ## 動作名を伏せた動画評価
 

@@ -2,16 +2,22 @@
 
 骨格を読み込み、動作を作り、編集後の接地・関節・時間の変化を検査する Python ライブラリと CLI。人型の自作 10 動作と連続動作 1 本を同梱。生成には実測原本や外部 API を必要としない。
 
-[比較を開く](viewer/index.html) · [検証報告](docs/REPORT.md) · [知見と次の実験](docs/KNOWLEDGE.md) · [取得目録・利用条件](docs/SOURCES.md) · [再実行](research/README.md) · [作業記録](docs/LOG.md)
+[公開版で比較](https://josh-temple.github.io/motion-forge/) · [BVH 編集](https://josh-temple.github.io/motion-forge/studio.html) · [視認テスト](https://josh-temple.github.io/motion-forge/review.html)
+
+[検証報告](docs/REPORT.md) · [知見と次の実験](docs/KNOWLEDGE.md) · [取得目録・利用条件](docs/SOURCES.md) · [再実行](research/README.md) · [作業記録](docs/LOG.md)
 
 ## まず動きを見る
 
-**動作名を知らずに試す場合**は一覧を読む前に [視認テスト](viewer/review.html) を開く。全 12 組を等速で再生し、動作の説明と自然さの判断を別々に記録できる。回答は端末内にだけ保存し、外部に送信しない。[保存と集計の手順](research/README.md#動作名を伏せた動画評価) を参照。
+**動作名を知らずに試す場合**は一覧を読む前に [視認テスト](https://josh-temple.github.io/motion-forge/review.html) を開く。全 12 組を等速で再生し、動作の説明と自然さの判断を別々に記録できる。回答は端末内にだけ保存し、外部に送信しない。[保存と集計の手順](research/README.md#動作名を伏せた動画評価) を参照。
 
-リポジトリの ZIP を展開し、**viewer/index.html** をブラウザで開く。GitHub 上で HTML を開くとソース表示になる。スマホ用に動画を埋め込んだ単体 HTML を生成する方法もある。通信・ログイン・常駐サーバーは不要。ファイルのプレビュー機能で JavaScript が動かない場合はブラウザか下表の MP4 を使う。
+[比較画面](https://josh-temple.github.io/motion-forge/) では、映像を押して再生・一時停止。「連続再生」で選択中の動作から最後まで進む。通信量を抑えるため選択した動画だけ読み込む。「素材を保存」からその動作の比較 MP4 と自作 B の BVH、[通し映像](https://josh-temple.github.io/motion-forge/downloads/motion-forge-comparison.mp4) と [Blender 17 アクション](https://josh-temple.github.io/motion-forge/downloads/motion-forge-swing.blend) を取得できる。
+
+オフラインでは ZIP を展開し、[viewer/index.html](viewer/index.html) をブラウザで開く。編集時にローカルの読み込みが制限された場合は「BVHを開く」で assets のファイルを選ぶ。下のコマンドで各画面を単体 HTML にもできる。単体版の各機能は通信不要で、別画面へのリンクとコマ共有は公開版につながる。
 
 - 左から **R 実測抜粋 / A 自作の粗いキーポーズ補間 / B 自作の改善版**。上から正面・側面・斜め。同一動作内で縮尺とカメラを固定し、実時間で再生。緑は本人の左、頭部の短い棒は向きの目安。
-- スマホは B の斜めから開始する。全視点、列の切替、コマ送り、動作名を隠す表示、計測表が使える。計測結果でピークの時刻を押すと、その時点に近いコマを開ける。先に動作を言葉にし、次に数値を見ると視認と測定を分けやすい。
+- スマホでは B の斜めから開始。「A/B 比較」は縦画面で上下に拡大、「3 列」は実測を含めて並べる。「共有」で今の動作・視点・表示・コマ・速度を記録した URL をコピーできる。[走行停止の 17 コマ目を側面から比較](https://josh-temple.github.io/motion-forge/#motion=run_brake&view=side&track=ab&frame=17&rate=0.5)。
+- 計測結果でピーク時刻を押すと近いコマに移動。先に動きを言葉にし、次に数値を見ると視認と測定を分けやすい。スペースで再生・停止、左右キーでコマ送り、Shift と左右キーで前後の動作を選べる。
+- 「B を編集」で同時刻の自作素材を開く。[編集画面](https://josh-temple.github.io/motion-forge/studio.html) は 11 本の自作 BVH と手元の BVH を端末内で処理する。ドラッグで回転、関節グラフで移動。「ここから」「ここまで」、速さ、左右反転、逆再生を設定し、編集結果を新しい BVH に保存。カメラや追従は書き出しに含まれない。[編集上の注意と検査](research/README.md#ブラウザでの編集と配布検査)。
 - [拾う → 運ぶ → 止まる](viewer/media/sequence.mp4) は自作同士の 2 列比較。8.53 秒の [BVH](assets/sequence.bvh) と [接続・把持の検査](reports/sequence.json) を収録。
 
 |動作|CLI の名前|秒|実測の同系 / 対照|比較|自作 B|
@@ -49,7 +55,7 @@ motion-forge generate walk_stop -o .local/walk.json
 motion-forge inspect .local/walk.json --rig-only -o .local/body.rig.json
 motion-forge report .local/walk.json --human --study walk_stop -o .local/walk-report.json
 motion-forge convert .local/walk.json -o .local/walk.bvh
-python -m research.viewer --portable ../motion-forge.html --review ../motion-forge-review.html
+python -m research.viewer --portable ../motion-forge.html --review ../motion-forge-review.html --studio ../motion-forge-studio.html
 python -m research.reel .local/ten-actions.mp4
 ```
 
