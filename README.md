@@ -47,12 +47,22 @@ motion-forge search 走る
 motion-forge search walk_stop reference --kind measured
 motion-forge generate walk_stop -o .local/walk.json
 motion-forge inspect .local/walk.json --rig-only -o .local/body.rig.json
-motion-forge report .local/walk.json --human -o .local/walk-report.json
+motion-forge report .local/walk.json --human --study walk_stop -o .local/walk-report.json
 motion-forge convert .local/walk.json -o .local/walk.bvh
 python -m research.viewer --portable ../motion-forge.html --review ../motion-forge-review.html
 ```
 
 検索は同梱の索引を使い、データを取得しない。正本は [共通形式の JSON](docs/FORMAT.md)。m・Y 上・正面 +Z・局所四元数 xyzw。BVH には接地マスク、ライセンス、編集履歴を格納できないため JSON を併存させる。外部 BVH を cm から読むときは `--scale 0.01`、Z 上・正面 −Y は `--z-up` を指定する。
+
+### 実測例と照合する
+
+`report --study 動作名` は、[同系の実測範囲](reports/profiles.csv) に対して、入力の値、最小、中央値、最大、試行数と位置関係を JSON の study.features に出す。日本語検索では `motion-forge search 拾う --kind measured` のように指定する。比較するときは表の CLI 名を使う。
+
+```sh
+motion-forge report assets/jump_land.bvh --study jump_land -o .local/landing.json
+```
+
+入力が持つ接地指定を使った通常の評価と、左右の足先から再推定する study を別々に保持する。上の BVH で通常の滑りは不明。同じ規則で推定した着地後の沈みは約 9.8 cm。同系 8 試行の範囲は 4.2〜11.2 cm。範囲外や内側というだけで自然さの優劣は決められない。[前提と制限](research/README.md#編集結果と実測範囲の照合) も確認する。
 
 ### 歩幅を変え、補正を選ぶ
 

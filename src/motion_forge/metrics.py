@@ -194,6 +194,31 @@ def body_steps(rig, world):
     return tracked, movement
 
 
+def body_diagnostics(c, xyz, world):
+    """Localize rotation outliers and quantify the wrist, root and shoulder cues."""
+    if len(c) < 2:
+        raise ValueError("need at least two samples for body diagnostics")
+    tracked, steps = body_steps(c.rig, world)
+    i, j = np.unravel_index(steps.argmax(), steps.shape)
+    # A sparse direction reversal can be invisible in endpoint-only comparisons.
+    names = [c.rig.names[k] for k in tracked]
+    clean = [k for k, name in enumerate(names) if not name.endswith(("Hand", "ToeBase"))]
+    wrists, shoulders = (
+        xyz[:, [c.rig.index(side + part) for side in ("Left", "Right")]] for part in ("Hand", "Arm")
+    )
+    relative = rotate(inv(world[:, 0, None]), wrists - shoulders)
+    return dict(
+        peak_body_joint=names[j],
+        peak_body_frame=int(i + 1),
+        peak_body_deg_s=float(steps.max() * c.fps),
+        peak_excluding_hand_toe_deg_s=float(steps[:, clean].max() * c.fps),
+        p99_body_deg_s=float(np.percentile(steps, 99) * c.fps),
+        root_x_range_m=float(np.ptp(c.root[:, 0])),
+        root_path_per_s=float(norm(np.diff(c.root[:, [0, 2]], axis=0)).sum() / c.duration),
+        wrist_forward_sd_m=float(np.mean(np.std(relative[:, :, 2], axis=0))),
+    )
+
+
 def human_features(clip, floor=0.0):
     """Features for adapters with the MotionBuilder-style labels used in our study."""
     if len(clip) < 2:

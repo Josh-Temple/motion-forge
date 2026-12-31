@@ -8,36 +8,14 @@ import numpy as np
 from motion_forge.authoring import ACTIONS, generate
 from motion_forge.catalog import search
 from motion_forge.kinematics import runs
-from motion_forge.metrics import body_steps, infer_contacts, norm, support_metrics
-from motion_forge.rotation import inv, rotate
+from motion_forge.metrics import body_diagnostics, infer_contacts, support_metrics
 
 from .corpus import CACHE, MARKERS, measured, write_rows
 
 
 def profile(c, action, take, role):
     xyz, world = c.fk()
-    tracked, steps = body_steps(c.rig, world)
-    i, j = np.unravel_index(steps.argmax(), steps.shape)
-    # A sparse direction reversal can be invisible in endpoint-only comparisons.
-    names = [c.rig.names[k] for k in tracked]
-    clean = [k for k, name in enumerate(names) if not name.endswith(("Hand", "ToeBase"))]
-    wrists, shoulders = (
-        xyz[:, [c.rig.index(side + part) for side in ("Left", "Right")]] for part in ("Hand", "Arm")
-    )
-    relative = rotate(inv(world[:, 0, None]), wrists - shoulders)
-    result = dict(
-        action=action,
-        take=take,
-        role=role,
-        peak_body_joint=names[j],
-        peak_body_frame=int(i + 1),
-        peak_body_deg_s=float(steps.max() * c.fps),
-        peak_excluding_hand_toe_deg_s=float(steps[:, clean].max() * c.fps),
-        p99_body_deg_s=float(np.percentile(steps, 99) * c.fps),
-        root_x_range_m=float(np.ptp(c.root[:, 0])),
-        root_path_per_s=float(norm(np.diff(c.root[:, [0, 2]], axis=0)).sum() / c.duration),
-        wrist_forward_sd_m=float(np.mean(np.std(relative[:, :, 2], axis=0))),
-    )
+    result = dict(action=action, take=take, role=role, **body_diagnostics(c, xyz, world))
     for mm in (20, 35, 50):
         est = infer_contacts(c, MARKERS, clearance=mm / 1000)
         support = support_metrics(est, xyz)

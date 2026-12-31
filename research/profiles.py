@@ -1,5 +1,6 @@
 """Summarize like-for-like features. No score and no per-frame measured data."""
 
+import json
 from pathlib import Path
 from statistics import median
 
@@ -63,5 +64,20 @@ def comparisons():
             )
 
 
+def ranges(rows):
+    """Only aggregate bounds, without any reference trajectory or authored scores."""
+    data = {key: {} for key in ACTIONS}
+    for row in rows:
+        data[row["action"]][row["feature"]] = {
+            key: (round(row[key], 8) if isinstance(row[key], float) else row[key])
+            for key in ("n", "group_n", "minimum", "median", "maximum")
+        }
+    return data
+
+
 if __name__ == "__main__":
-    write_rows(Path("reports/profiles.csv"), list(comparisons()))
+    rows = list(comparisons())
+    write_rows(Path("reports/profiles.csv"), rows)
+    Path("src/motion_forge/data/ranges.json").write_text(
+        json.dumps(ranges(rows), indent=2, allow_nan=False) + "\n", encoding="utf-8"
+    )

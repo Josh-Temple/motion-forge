@@ -1,0 +1,442 @@
+{
+  "walk_stop": {
+    "root_start_m_s": {
+      "n": 6,
+      "group_n": 6,
+      "minimum": 0.74713949,
+      "median": 1.07935854,
+      "maximum": 1.31563295
+    },
+    "root_end_m_s": {
+      "n": 6,
+      "group_n": 6,
+      "minimum": 0.0661711,
+      "median": 0.09497882,
+      "maximum": 0.11273911
+    },
+    "knee_max_deg": {
+      "n": 6,
+      "group_n": 6,
+      "minimum": 69.95631995,
+      "median": 73.3417094,
+      "maximum": 76.68853905
+    },
+    "wrist_forward_sd_m": {
+      "n": 6,
+      "group_n": 6,
+      "minimum": 0.06192999,
+      "median": 0.0683308,
+      "maximum": 0.08280157
+    },
+    "slide_35_m_s": {
+      "n": 6,
+      "group_n": 6,
+      "minimum": 0.11149591,
+      "median": 0.1459766,
+      "maximum": 0.21341381
+    },
+    "p99_body_deg_s": {
+      "n": 6,
+      "group_n": 6,
+      "minimum": 341.48418808,
+      "median": 451.45292534,
+      "maximum": 697.33808725
+    }
+  },
+  "run_brake": {
+    "root_start_m_s": {
+      "n": 7,
+      "group_n": 7,
+      "minimum": 3.11610639,
+      "median": 3.50345767,
+      "maximum": 5.11292887
+    },
+    "root_end_m_s": {
+      "n": 7,
+      "group_n": 7,
+      "minimum": 0.03192948,
+      "median": 0.05448258,
+      "maximum": 0.13650629
+    },
+    "knee_max_deg": {
+      "n": 7,
+      "group_n": 7,
+      "minimum": 89.96213039,
+      "median": 94.26367456,
+      "maximum": 97.80543681
+    },
+    "root_y_range_m": {
+      "n": 7,
+      "group_n": 7,
+      "minimum": 0.09374858,
+      "median": 0.11763587,
+      "maximum": 0.1556512
+    },
+    "slide_35_m_s": {
+      "n": 7,
+      "group_n": 7,
+      "minimum": 0.06013193,
+      "median": 0.16244825,
+      "maximum": 0.32095599
+    },
+    "p99_body_deg_s": {
+      "n": 7,
+      "group_n": 7,
+      "minimum": 692.9097854,
+      "median": 1211.50996663,
+      "maximum": 2651.17093736
+    }
+  },
+  "jump_land": {
+    "pre_dip_m": {
+      "n": 8,
+      "group_n": 8,
+      "minimum": 0.13224369,
+      "median": 0.22831495,
+      "maximum": 0.37268573
+    },
+    "unsupported_longest_s": {
+      "n": 8,
+      "group_n": 8,
+      "minimum": 0.48333333,
+      "median": 0.61666667,
+      "maximum": 0.68333333
+    },
+    "post_contact_drop_m": {
+      "n": 8,
+      "group_n": 8,
+      "minimum": 0.04236156,
+      "median": 0.08067322,
+      "maximum": 0.1121156
+    },
+    "root_y_range_m": {
+      "n": 8,
+      "group_n": 8,
+      "minimum": 0.44773991,
+      "median": 0.69040868,
+      "maximum": 0.89396147
+    },
+    "knee_max_deg": {
+      "n": 8,
+      "group_n": 8,
+      "minimum": 82.62395864,
+      "median": 92.31973448,
+      "maximum": 118.2230411
+    },
+    "slide_35_m_s": {
+      "n": 8,
+      "group_n": 8,
+      "minimum": 0.05878095,
+      "median": 0.06464471,
+      "maximum": 0.07141929
+    },
+    "p99_body_deg_s": {
+      "n": 8,
+      "group_n": 8,
+      "minimum": 345.17056672,
+      "median": 557.77616251,
+      "maximum": 1047.49213837
+    }
+  },
+  "notice_turn": {
+    "head_yaw_span_deg": {
+      "n": 5,
+      "group_n": 5,
+      "minimum": 172.6027509,
+      "median": 194.8931675,
+      "maximum": 335.65230073
+    },
+    "shoulder_yaw_span_deg": {
+      "n": 5,
+      "group_n": 5,
+      "minimum": 94.44270162,
+      "median": 128.1178523,
+      "maximum": 175.39630509
+    },
+    "head_lead_s": {
+      "n": 5,
+      "group_n": 5,
+      "minimum": -0.875,
+      "median": 0.04166666,
+      "maximum": 0.68333333
+    },
+    "root_x_range_m": {
+      "n": 5,
+      "group_n": 5,
+      "minimum": 0.11996715,
+      "median": 0.20192109,
+      "maximum": 0.34132454
+    },
+    "slide_35_m_s": {
+      "n": 5,
+      "group_n": 5,
+      "minimum": 0.05528545,
+      "median": 0.08517982,
+      "maximum": 0.34874627
+    },
+    "p99_body_deg_s": {
+      "n": 5,
+      "group_n": 5,
+      "minimum": 341.17562485,
+      "median": 706.97617269,
+      "maximum": 861.49214647
+    }
+  },
+  "sit_rise": {
+    "root_y_range_m": {
+      "n": 5,
+      "group_n": 5,
+      "minimum": 0.36424729,
+      "median": 0.46570053,
+      "maximum": 0.51867364
+    },
+    "trunk_tilt_p95_deg": {
+      "n": 5,
+      "group_n": 5,
+      "minimum": 43.27368016,
+      "median": 62.17447256,
+      "maximum": 75.49691271
+    },
+    "knee_max_deg": {
+      "n": 5,
+      "group_n": 5,
+      "minimum": 105.74598765,
+      "median": 109.03902787,
+      "maximum": 141.18103554
+    },
+    "root_low_s": {
+      "n": 5,
+      "group_n": 5,
+      "minimum": 1.925,
+      "median": 2.775,
+      "maximum": 4.33333333
+    },
+    "slide_35_m_s": {
+      "n": 5,
+      "group_n": 5,
+      "minimum": 0.04501265,
+      "median": 0.05675762,
+      "maximum": 0.08740958
+    },
+    "p99_body_deg_s": {
+      "n": 5,
+      "group_n": 5,
+      "minimum": 288.31412415,
+      "median": 307.55217831,
+      "maximum": 389.83647829
+    }
+  },
+  "pickup": {
+    "root_y_range_m": {
+      "n": 7,
+      "group_n": 7,
+      "minimum": 0.41134453,
+      "median": 0.47302138,
+      "maximum": 0.6618224
+    },
+    "wrist_min_m": {
+      "n": 7,
+      "group_n": 7,
+      "minimum": 0.07980718,
+      "median": 0.28394114,
+      "maximum": 0.3024783
+    },
+    "knee_max_deg": {
+      "n": 7,
+      "group_n": 7,
+      "minimum": 122.635988,
+      "median": 132.85103899,
+      "maximum": 167.44603733
+    },
+    "trunk_tilt_p95_deg": {
+      "n": 7,
+      "group_n": 7,
+      "minimum": 31.63608595,
+      "median": 48.86084092,
+      "maximum": 54.70594181
+    },
+    "slide_35_m_s": {
+      "n": 7,
+      "group_n": 7,
+      "minimum": 0.047713,
+      "median": 0.11127914,
+      "maximum": 0.27424843
+    },
+    "p99_body_deg_s": {
+      "n": 7,
+      "group_n": 7,
+      "minimum": 417.79132049,
+      "median": 530.714977,
+      "maximum": 628.9164746
+    }
+  },
+  "carry": {
+    "hand_gap_sd_m": {
+      "n": 4,
+      "group_n": 4,
+      "minimum": 0.00660512,
+      "median": 0.00983901,
+      "maximum": 0.01164465
+    },
+    "wrist_forward_sd_m": {
+      "n": 4,
+      "group_n": 4,
+      "minimum": 0.01258526,
+      "median": 0.01788045,
+      "maximum": 0.02123321
+    },
+    "root_path_per_s": {
+      "n": 4,
+      "group_n": 4,
+      "minimum": 0.72681718,
+      "median": 1.10121437,
+      "maximum": 1.36549709
+    },
+    "root_y_range_m": {
+      "n": 4,
+      "group_n": 4,
+      "minimum": 0.02223347,
+      "median": 0.03152704,
+      "maximum": 0.04652716
+    },
+    "slide_35_m_s": {
+      "n": 4,
+      "group_n": 4,
+      "minimum": 0.11368148,
+      "median": 0.19115998,
+      "maximum": 0.41505974
+    },
+    "p99_body_deg_s": {
+      "n": 4,
+      "group_n": 4,
+      "minimum": 334.14527405,
+      "median": 627.65302967,
+      "maximum": 839.93978105
+    }
+  },
+  "sidestep": {
+    "root_x_range_m": {
+      "n": 5,
+      "group_n": 5,
+      "minimum": 0.33753117,
+      "median": 0.77701931,
+      "maximum": 4.25753419
+    },
+    "shoulder_yaw_span_deg": {
+      "n": 5,
+      "group_n": 5,
+      "minimum": 7.53070895,
+      "median": 25.4817675,
+      "maximum": 98.43506231
+    },
+    "knee_max_deg": {
+      "n": 5,
+      "group_n": 5,
+      "minimum": 45.88888882,
+      "median": 58.15093779,
+      "maximum": 70.15231464
+    },
+    "slide_35_m_s": {
+      "n": 5,
+      "group_n": 5,
+      "minimum": 0.06580478,
+      "median": 0.09261739,
+      "maximum": 0.42994002
+    },
+    "p99_body_deg_s": {
+      "n": 5,
+      "group_n": 5,
+      "minimum": 275.15829333,
+      "median": 345.29905139,
+      "maximum": 663.91813953
+    }
+  },
+  "stumble": {
+    "trunk_tilt_p95_deg": {
+      "n": 3,
+      "group_n": 3,
+      "minimum": 54.97750334,
+      "median": 62.51430966,
+      "maximum": 74.89401392
+    },
+    "root_recovery_m": {
+      "n": 3,
+      "group_n": 3,
+      "minimum": 0.08520665,
+      "median": 0.13826424,
+      "maximum": 0.14940826
+    },
+    "root_y_range_m": {
+      "n": 3,
+      "group_n": 3,
+      "minimum": 0.16989213,
+      "median": 0.19463173,
+      "maximum": 0.2054352
+    },
+    "root_end_m_s": {
+      "n": 3,
+      "group_n": 3,
+      "minimum": 0.7650711,
+      "median": 0.98724243,
+      "maximum": 1.22208966
+    },
+    "slide_35_m_s": {
+      "n": 3,
+      "group_n": 3,
+      "minimum": 0.24342774,
+      "median": 0.28031877,
+      "maximum": 0.35924674
+    },
+    "p99_body_deg_s": {
+      "n": 3,
+      "group_n": 3,
+      "minimum": 707.20715706,
+      "median": 806.41324442,
+      "maximum": 826.83248245
+    }
+  },
+  "weary": {
+    "root_path_per_s": {
+      "n": 5,
+      "group_n": 5,
+      "minimum": 0.44543623,
+      "median": 0.5758431,
+      "maximum": 0.89804125
+    },
+    "trunk_tilt_p95_deg": {
+      "n": 5,
+      "group_n": 5,
+      "minimum": 4.42991463,
+      "median": 8.7368799,
+      "maximum": 10.11455301
+    },
+    "wrist_forward_sd_m": {
+      "n": 5,
+      "group_n": 5,
+      "minimum": 0.01862889,
+      "median": 0.04100265,
+      "maximum": 0.08413259
+    },
+    "shoulder_yaw_span_deg": {
+      "n": 5,
+      "group_n": 5,
+      "minimum": 11.1457414,
+      "median": 17.84598523,
+      "maximum": 33.45754297
+    },
+    "slide_35_m_s": {
+      "n": 5,
+      "group_n": 5,
+      "minimum": 0.08569704,
+      "median": 0.11637862,
+      "maximum": 0.27085209
+    },
+    "p99_body_deg_s": {
+      "n": 5,
+      "group_n": 5,
+      "minimum": 238.50892636,
+      "median": 449.25891827,
+      "maximum": 671.93866156
+    }
+  }
+}

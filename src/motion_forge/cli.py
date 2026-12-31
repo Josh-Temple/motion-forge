@@ -16,6 +16,7 @@ from .multiped import example
 from .refine import refine
 from .render import VIEWS, timed_board, video
 from .rigging import mirror, normalize, retarget
+from .study import compare
 from .support import Support, stabilize
 from .timeline import join, loop, match_overlap, retime, stride
 
@@ -210,6 +211,8 @@ def _run(args):
             metrics = quality(c, floor=args.floor)
             if args.human:
                 metrics.update(human_features(c, args.floor))
+            if args.study:
+                metrics["study"] = compare(c, args.study, floor=args.floor)
             if args.braking:
                 metrics["braking"] = braking(c)
             if bool(args.gait) != bool(args.period_range):
@@ -392,6 +395,11 @@ def parser():
         if name in ("report", "render"):
             s.add_argument("--human", action="store_true", help="requires the study's joint naming")
         if name == "report":
+            s.add_argument(
+                "--study",
+                choices=list(ACTIONS),
+                help="compare to CMU study ranges with the common toe rule, requires human joint names",
+            )
             s.add_argument(
                 "--gait",
                 nargs="+",
