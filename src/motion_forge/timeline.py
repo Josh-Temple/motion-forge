@@ -159,3 +159,76 @@ def loop(clip, seconds=0.2):
         translations=combine(clip.translations, mid.translations),
         contacts={k: combine(v, mid.contacts[k]) for k, v in clip.contacts.items()},
     )
+
+
+def match_overlap(
+    a: Clip,
+    b: Clip,
+    seconds=0.3,
+    *,
+    head=0.0,
+    tail=0.0,
+    yaw=0.0,
+    joints=None,
+    velocity_time=0.1,
+    contact_penalty=0.08,
+):
+    """Rank registrations by mean squared position, velocity and stance discrepancies.
+
+    Trim at most tail seconds of A, skip at most head seconds of B. No speed
+    changes. Distances are in metres. velocity_time converts m/s to metres,
+    contact_penalty is the equivalent distance for a mask disagreement. These
+    are editing preferences, not a calibrated perceptual quality function.
+    """
+    _compatible(a, b)
+    params = (head, tail, velocity_time, contact_penalty)
+    if not np.all(np.isfinite(params)) or min(params) < 0:
+        raise ValueError("matching bounds and weights must be finite and nonnegative")
+    n = round(seconds * a.fps)
+    if not 2 <= n <= min(len(a), len(b)):
+        raise ValueError("invalid match window")
+    selection = list(range(len(a.rig))) if joints is None else [a.rig.index(k) for k in joints]
+    if not selection or len(set(selection)) != len(selection):
+        raise ValueError("select distinct joints")
+    shared = sorted(a.contacts.keys() & b.contacts.keys())
+
+    def tracks(c):
+        pos = c.fk()[0]
+        masks = np.stack([c.contacts[k] for k in shared], axis=1) if shared else None
+        return pos[:, selection], pos[:, 0, [0, 2]], masks
+
+    x, y = tracks(a), tracks(place(b, yaw))
+    mid = (n - 1) // 2
+    maximum = (min(len(a) - n, int(tail * a.fps)), min(len(b) - n, int(head * b.fps)))
+
+    def window(data, offset):
+        points, root, support = data
+        p = points[offset : offset + n].copy()
+        p[..., [0, 2]] -= root[offset + mid]
+        v = np.diff(p, axis=0) * a.fps
+        return p, v, support[offset : offset + n] if shared else None
+
+    best = None
+    for skip in range(maximum[1] + 1):
+        p, v, m = window(y, skip)
+        for trim in range(maximum[0] + 1):
+            q, w, r = window(x, len(a) - n - trim)
+            pos2 = float(np.mean(np.sum((q - p) ** 2, axis=-1)))
+            vel2 = float(np.mean(np.sum((w - v) ** 2, axis=-1)))
+            mismatch = float(np.mean(m != r)) if shared else None
+            score = pos2 + velocity_time**2 * vel2 + contact_penalty**2 * (mismatch or 0)
+            rank = (score, trim + skip, trim)
+            if best is None or rank < best[0]:
+                best = (
+                    rank,
+                    dict(
+                        tail_frames=trim,
+                        head_frames=skip,
+                        overlap_frames=n,
+                        position_rms_m=pos2**0.5,
+                        velocity_rms_m_s=vel2**0.5,
+                        contact_mismatch=mismatch,
+                        cost_m=score**0.5,
+                    ),
+                )
+    return best[1]

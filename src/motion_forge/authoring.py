@@ -13,6 +13,7 @@ from scipy.ndimage import gaussian_filter1d
 from .kinematics import Limb, solve_two_bone
 from .model import Clip, Rig
 from .rotation import axis_angle, inv, mix, mul, rotate
+from .support import Support
 from .timeline import sample, smooth
 
 ACTIONS = {
@@ -30,6 +31,16 @@ ACTIONS = {
 SIDES = {1: "Left", -1: "Right"}
 ANKLE = 0.09
 HIP = 0.095
+
+
+SUPPORTS = tuple(
+    Support(
+        Limb(s + "UpLeg", s + "Leg", s + "Foot"),
+        s + "ToeBase",
+        (s + "Heel", s + "ToeBase__end"),
+    )
+    for s in SIDES.values()
+)
 
 
 def mannequin():

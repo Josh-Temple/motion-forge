@@ -34,7 +34,7 @@ def serve():
 
 def crop(page, view=0, track=0, *, single=False, grid=False):
     frame = page.locator("#frame").bounding_box()
-    video = page.locator("video").bounding_box()
+    video = page.locator("#frame video").bounding_box()
     assert abs(video["width"] - frame["width"] * (3 if single else 1)) < 0.15
     assert abs(video["height"] - frame["height"] * (1 if grid else 3)) < 0.15
     assert abs(video["x"] - frame["x"] + frame["width"] * track) < 0.15
@@ -101,6 +101,14 @@ def inspect(page, width, data):
     page.wait_for_function("!movie.paused && movie.currentTime>0.05")
     page.click("#play")
     assert page.evaluate("movie.paused && movie.currentTime>0.05")
+    page.click("#sequence summary")
+    page.wait_for_function("el('sample').hasAttribute('src')")
+    page.evaluate("el('sample').play()")
+    page.wait_for_function("el('sample').currentTime>0.05")
+    assert abs(page.evaluate("el('sample').duration") - 256 / 30) < 0.001
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    page.click("#sequence summary")
+    page.wait_for_function("el('sample').paused")
 
 
 def main():

@@ -137,4 +137,4 @@ def check(action):
 
 
 if __name__ == "__main__":
-    write_rows(Path("reports/blender.csv"), [check(action) for action in ACTIONS])
+    write_rows(Path("reports/blender.csv"), [check(action) for action in [*ACTIONS, "sequence"]])

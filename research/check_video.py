@@ -7,6 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
+from examples.carry_sequence import build, comparison
 from motion_forge.authoring import generate
 from motion_forge.catalog import search
 from motion_forge.render import timed_board
@@ -15,7 +16,12 @@ from .corpus import CACHE, measured, write_rows
 
 
 def verify(row, cache, media):
-    action = row["action"]
+    clips = [measured(row, cache), generate(row["action"], stage="block"), generate(row["action"])]
+    board = timed_board(clips, human=True)
+    return verify_board(row["action"], row["take"], media, board, clips[0].duration)
+
+
+def verify_board(action, take, media, board, duration):
     path = media / f"{action}.mp4"
     streams = json.loads(
         subprocess.check_output(
@@ -29,12 +35,10 @@ def verify(row, cache, media):
     ):
         raise ValueError(f"expected one silent H264 stream at 30 Hz: {path}")
     v = streams[0]
-    clips = [measured(row, cache), generate(action, stage="block"), generate(action)]
-    board = timed_board(clips, human=True)
     if (
         (v["width"], v["height"]) != board.size
         or int(v["nb_frames"]) != board.frames
-        or abs(float(v["duration"]) - clips[0].duration) > 0.0001
+        or abs(float(v["duration"]) - duration) > 0.0001
         or v["pix_fmt"] != "yuv420p"
     ):
         raise ValueError(f"wrong duration, count, size or chroma: {path}")
@@ -60,7 +64,9 @@ def verify(row, cache, media):
     ) as proc:
         for i in range(board.frames):
             frame = np.frombuffer(proc.stdout.read(w * h * 3), dtype=np.uint8).reshape(h, w, 3)
-            cells = frame.reshape(3, h // 3, 3, w // 3, 3)
+            cells = frame.reshape(
+                len(board.views), board.cell[1], len(board.figures), board.cell[0], 3
+            )
             if np.any((cells[:, :, :, :, 0] < 160).sum(axis=(1, 3)) < 200):
                 raise ValueError(f"empty view: {path} frame {i}")
             if i in samples:
@@ -71,9 +77,9 @@ def verify(row, cache, media):
             raise ValueError(f"decode/reprojection check failed {path}: {score}")
     return {
         "action": action,
-        "take": row["take"],
+        "take": take,
         "frames": board.frames,
-        "seconds": clips[0].duration,
+        "seconds": duration,
         "bytes": path.stat().st_size,
         "min_ink_iou": min(score),
     }
@@ -84,5 +90,11 @@ if __name__ == "__main__":
     parser.add_argument("--cache", type=Path, default=CACHE)
     opts = parser.parse_args()
     rows = [verify(r, opts.cache, Path("viewer/media")) for r in search("reference")]
+    base, connected, _ = build()
+    rows.append(
+        verify_board(
+            "sequence", "", Path("viewer/media"), comparison(base, connected), base.duration
+        )
+    )
     write_rows(Path("reports/video.csv"), rows)
     print(sum(r["frames"] for r in rows), "decoded frames")

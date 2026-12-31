@@ -4,22 +4,13 @@ from pathlib import Path
 
 import numpy as np
 
-from motion_forge.authoring import ACTIONS, generate
-from motion_forge.kinematics import Limb, plant
+from motion_forge.authoring import ACTIONS, SUPPORTS, generate
+from motion_forge.kinematics import plant
 from motion_forge.metrics import norm, transition
-from motion_forge.support import Support, stabilize
-from motion_forge.timeline import join, stride
+from motion_forge.support import stabilize
+from motion_forge.timeline import join, match_overlap, stride
 
 from .corpus import write_rows
-
-SUPPORTS = [
-    Support(
-        Limb(s + "UpLeg", s + "Leg", s + "Foot"),
-        s + "ToeBase",
-        (s + "Heel", s + "ToeBase__end"),
-    )
-    for s in ("Left", "Right")
-]
 
 PAIRS = [
     ("walk_stop", "notice_turn"),
@@ -57,7 +48,7 @@ def evaluate(c, window=None):
 
 def main():
     clips = {key: generate(key) for key in ACTIONS}
-    masks, joins = [], []
+    masks, joins, aligned = [], [], []
     for action, c in clips.items():
         for task, base in [
             ("block", generate(action, stage="block")),
@@ -74,6 +65,14 @@ def main():
             base = join(a, b, n / a.fps)
             for row in evaluate(base, window=(len(a) - n, len(a))):
                 joins.append(dict(first_action=first, second_action=second, overlap=n, **row))
+            match = match_overlap(a, b, n / a.fps, head=0.8)
+            aligned_join = join(a, b.crop(match["head_frames"], len(b)), n / a.fps)
+            window = (len(a) - n, len(a))
+            post = stabilize(aligned_join, SUPPORTS, window=window)
+            aligned.append(
+                dict(first_action=first, second_action=second, **match, **transition(post, *window))
+            )
+    write_rows(Path("reports/alignment.csv"), aligned)
     write_rows(Path("reports/edits.csv"), masks)
     write_rows(Path("reports/transitions.csv"), joins)
     print(f"{len(masks)} support comparisons, {len(joins)} transition comparisons")

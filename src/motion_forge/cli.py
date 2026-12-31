@@ -14,7 +14,7 @@ from .multiped import example
 from .render import VIEWS, timed_board, video
 from .rigging import mirror, normalize, retarget
 from .support import Support, stabilize
-from .timeline import join, loop, retime, stride
+from .timeline import join, loop, match_overlap, retime, stride
 
 Z_UP = [[1, 0, 0], [0, 0, 1], [0, -1, 0]]
 DEMOS = {"quadruped": (2, "四脚・対角歩容の機構例"), "tripod": (3, "六脚・交互三脚の機構例")}
@@ -112,14 +112,29 @@ def _run(args):
             c = example(DEMOS[args.action][0], fps=args.fps)
         else:
             c = generate(args.action, fps=args.fps, stage=args.stage)
-    elif op in ("join", "render"):
+    elif op in ("join", "render", "match"):
         clips = [_source(args, path) for path in args.inputs]
         if op == "render":
             views = tuple(VIEWS) if args.view == "all" else (args.view,)
             board = timed_board(clips, views, cell=tuple(args.cell), fps=args.fps, human=args.human)
             return video(board, args.output)
+        if op == "match":
+            suggestion = match_overlap(
+                *clips,
+                args.overlap,
+                head=args.max_head,
+                tail=args.max_tail,
+                yaw=args.yaw,
+                joints=args.joints,
+            )
+            return _output(suggestion, args.output)
         if len(clips) < 2:
             raise ValueError("join takes at least two inputs")
+        if args.trim_tail or args.skip_head:
+            if len(clips) != 2 or min(args.trim_tail, args.skip_head) < 0:
+                raise ValueError("explicit trims require two inputs and nonnegative frame counts")
+            a, b = clips
+            clips = [a.crop(0, len(a) - args.trim_tail), b.crop(args.skip_head, len(b))]
         specs = _supports(args)
         c = _masks(clips[0], specs, args.floor)
         for other in clips[1:]:
@@ -196,6 +211,7 @@ def parser():
         ("convert", "convert BVH / Motion Forge JSON"),
         ("edit", "retime, stride, reflect, normalize, loop, aim, solve and pin, in that order"),
         ("retarget", "transfer rest-relative rotations to a target clip's rig"),
+        ("match", "suggest trims by pose, velocity and contact agreement"),
         ("join", "crossfade two or more clips on a common rig"),
         ("render", "silent MP4, one column per clip with synchronized views"),
         ("report", "kinematic metrics as JSON; missing contacts give nulls"),
@@ -210,14 +226,14 @@ def parser():
             s.add_argument("--stage", choices=["block", "pin", "final"], default="final")
             s.add_argument("--fps", type=float, default=60.0)
         else:
-            if name in ("render", "join"):
-                s.add_argument("inputs", nargs="+")
+            if name in ("render", "join", "match"):
+                s.add_argument("inputs", nargs=2 if name == "match" else "+")
             else:
                 s.add_argument("input")
             s.add_argument("--scale", type=float, default=1.0, help="metres per input BVH unit")
             s.add_argument("--z-up", action="store_true", help="input BVH is Z up, -Y forward")
-        s.add_argument("-o", "--output", required=name not in ("report", "inspect"))
-        if name not in ("inspect", "report", "render"):
+        s.add_argument("-o", "--output", required=name not in ("report", "inspect", "match"))
+        if name not in ("inspect", "report", "render", "match"):
             s.add_argument(
                 "--output-scale", type=float, default=1.0, help="metres per output BVH unit"
             )
@@ -265,7 +281,20 @@ def parser():
             s.add_argument("--target-scale", type=float, default=1.0)
             s.add_argument("--target-z-up", action="store_true")
             s.add_argument("--travel-scale", type=float, default=1.0)
+        if name == "match":
+            s.add_argument(
+                "--max-head", type=float, default=0.0, help="allowed B prefix trim in seconds"
+            )
+            s.add_argument(
+                "--max-tail", type=float, default=0.0, help="allowed A suffix trim in seconds"
+            )
+            s.add_argument("--joints", nargs="+", help="restrict geometry to these joint names")
         if name == "join":
+            s.add_argument("--skip-head", type=int, default=0, help="skip N samples at start of B")
+            s.add_argument(
+                "--trim-tail", type=int, default=0, help="remove N samples from end of A"
+            )
+        if name in ("join", "match"):
             s.add_argument("--overlap", type=float, default=0.3)
             s.add_argument(
                 "--yaw", type=float, default=0.0, help="turn each incoming clip in radians"

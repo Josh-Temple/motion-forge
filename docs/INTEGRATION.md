@@ -13,7 +13,7 @@ python -m research.check_blender
 
 - Blender の BVH と glTF 2.0 アドオンが必要。前者で STICK 表示のアーマチュアと Action、後者で非圧縮のアニメーション付き骨階層を生成する。メッシュは付かず、メッシュしか描画しないビューアでは見えない。BVH の長さ m、Y 上、+Z 正面を Blender の (X, -Z, Y) に変換。外部 BVH は先に convert で共通化する。
 - BVH の最初のサンプルは Blender の frame 1。GLB は `export_anim_slide_to_zero` で時刻 0。Blender に取り込んだ後は `bpy.context.scene.frame_set(i)`、`obj.matrix_world @ obj.pose.bones[name].head` で実空間の関節位置を参照できる。例の `import_motion` は上記関数を使う前の読み込み部分。
-- [実行結果](../reports/blender.csv) は全自作 BVH、全フレーム、End Site 以外の 21 関節。読み込み時と GLB の TRS 再構成時で関節中心の成分最大誤差を比較する。末端軸・スキン変形は検証外。Heel は子を持たず Blender が表示用の長さを補うため zero length node の警告が出る。Draco ライブラリがない環境ではメッシュ圧縮不能のログも出る。いずれも実際の出力と照合する。
+- [実行結果](../reports/blender.csv) は単体 10 本と合成 1 本の全自作 BVH、全フレーム、End Site 以外の 21 関節。読み込み時と GLB の TRS 再構成時で関節中心の成分最大誤差を比較する。末端軸・スキン変形は検証外。Heel は子を持たず Blender が表示用の長さを補うため zero length node の警告が出る。Draco ライブラリがない環境ではメッシュ圧縮不能のログも出る。いずれも実際の出力と照合する。
 - FBX の自動入出力、Blender の UI 操作、既存リグのスキニングは未実装。直接 GLB を読む汎用 API は提供しない。
 
 ## ファイルで受け渡す

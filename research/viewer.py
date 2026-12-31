@@ -103,7 +103,7 @@ def package(path=None):
         media = {
             r["id"]: "data:video/mp4;base64,"
             + base64.b64encode((out / "media" / (r["id"] + ".mp4")).read_bytes()).decode("ascii")
-            for r in data
+            for r in [*data, {"id": "sequence"}]
         }
         html = (out / "index.html").read_text(encoding="utf-8")
         html = html.replace(

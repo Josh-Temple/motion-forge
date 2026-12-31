@@ -5,3 +5,5 @@
 The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 
 CMU Graphics Lab 収録、Bruce Hahne による BVH 変換、[固定ミラー](https://github.com/una-dinosauria/cmu-mocap/tree/09a07f54f3bbb58797325f009282d0b2048a2871)。左列は [選定表](../../src/motion_forge/data/study.csv) の reference を切出し、初期方位・床補正・投影・30 fps 間引きして描画したもの。条件と変更点は[台帳](../../docs/SOURCES.md)参照。
+
+追加の [sequence.mp4](sequence.mp4) は自作のみ。左は同じタイミングの単純補間、右は足と手を調整した連続動作。3 視点の並びは上記と同じ。比較元の外部素材は用いていない。

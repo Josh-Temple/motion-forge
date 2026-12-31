@@ -5,13 +5,12 @@ import pytest
 from numpy.testing import assert_allclose
 
 from motion_forge import Clip, Rig, load, save
-from motion_forge.authoring import generate
+from motion_forge.authoring import SUPPORTS, generate
 from motion_forge.cli import main
 from motion_forge.kinematics import Limb
 from motion_forge.metrics import quality, transition
 from motion_forge.support import Support, stabilize
 from motion_forge.timeline import join, stride
-from research.edits import SUPPORTS
 
 
 @pytest.mark.parametrize("name", ["carry", "walk_stop", "sidestep", "jump_land", "stumble"])

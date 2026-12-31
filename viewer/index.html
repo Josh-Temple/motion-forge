@@ -49,7 +49,7 @@ h1{font-size:clamp(23px,2.15vw,32px);line-height:1.34;margin:4px 0 0;letter-spac
 #labels span{flex:1;display:block;text-align:center;font-size:13px;font-weight:650;padding:8px 0}
 #labels span+span{border-left:1px solid var(--line)}
 .frame{overflow:hidden;position:relative;aspect-ratio:4;background:var(--paper)}
-video{position:absolute;display:block;height:auto;width:100%;max-width:none;pointer-events:none}
+.frame video{position:absolute;display:block;height:auto;width:100%;max-width:none;pointer-events:none}
 .frame[data-single]{aspect-ratio:4/3;max-width:min(100%,76vh);margin:auto}
 .frame[data-single] video{width:300%}
 .frame[data-grid]{aspect-ratio:4/3}
@@ -84,6 +84,7 @@ thead{background:#dde7e2}
 #notes p{margin:4px 0}
 footer{padding:0 0 24px}
 footer summary{min-height:48px}
+#sample{width:min(100%,780px);display:block;aspect-ratio:22/19;background:var(--paper);margin:0 auto 12px;border-radius:10px}
 [hidden]{display:none!important}
 @media(max-width:1080px){main{grid-template-columns:198px minmax(0,1fr);gap:18px}.group button{padding-inline:10px}#list button{font-size:13px;padding-inline:6px;grid-template-columns:21px 1fr 14px}}
 @media(max-width:900px){
@@ -160,6 +161,12 @@ footer summary{min-height:48px}
 <thead><tr><th>項目</th><th>実測</th><th>A</th><th>B</th></tr></thead><tbody id="values"></tbody></table>
 <p>実測は 120 Hz、自作は 60 Hz で集計。足滑りは足先の高さ・鉛直速度から同じ規則で推定した支持区間の水平平均です。蹴り出しや旋回を含むことがあり、接地センサーによる測定ではありません。角速度は主要 17 関節の世界回転から求めた最大値で、計測ノイズや変換の影響を受けます。</p>
 </details>
+<details id="sequence">
+<summary>合成例　拾う → 運ぶ → 止まる</summary>
+<p>すべて自作。左は単純な補間、右は接地と両手の位置を補正した結果です。上から正面・側面・斜め。後半、停止するときに手がどこへ戻るかを比べてください。</p>
+<video id="sample" muted playsinline controls loop preload="none" aria-label="合成例の補正前と補正後"></video>
+<p>把持を想定した時刻から両手首の間隔を 43.2 cm に保つ設定です。物体の重さや指の接触は再現していません。<a id="download-sample" download="sequence.mp4">合成例の MP4 ↓</a></p>
+</details>
 </section>
 </main>
 <footer><details><summary>比較方法と出典</summary>
@@ -172,7 +179,7 @@ footer summary{min-height:48px}
 <script>
 "use strict";
 const el=id=>document.getElementById(id);
-const movie=document.querySelector("video"), fps=30;
+const movie=el("frame").querySelector("video"), fps=30;
 const labels=["実測","A　初期案","B　修正版"];
 let index=0, view=2, track=matchMedia("(max-width:650px)").matches?2:3, grid=false;
 const number=n=>String(n+1).padStart(2,"0");
@@ -198,6 +205,8 @@ function heading(){
   [...el("list").children].forEach((b,i)=>pressed(b,i===index));
   el("observations").hidden=el("mask").checked;
   el("movie").hidden=el("mask").checked;
+  el("sequence").hidden=el("mask").checked;
+  if(el("sequence").hidden)el("sample").pause();
 }
 function layout(){
   const single=!grid && track<3;
@@ -288,7 +297,26 @@ el("back").onclick=()=>step(-1);
 el("repeat").onclick=()=>{movie.loop=!movie.loop;pressed(el("repeat"),movie.loop)};
 el("rate").onchange=e=>movie.playbackRate=Number(e.target.value);
 el("seek").oninput=e=>seek(Number(e.target.value));
-movie.onplay=()=>{playback();pump()};
+movie.onplay=()=>{el("sample").pause();playback();pump()};
+el("sample").onplay=()=>movie.pause();
+el("sequence").ontoggle=async ()=>{
+  const sample=el("sample");
+  if(!el("sequence").open){sample.pause();return}
+  movie.pause();
+  if(sample.hasAttribute("src")||sample.dataset.loading)return;
+  sample.dataset.loading="true";
+  const file="media/sequence.mp4";
+  let src=window.clips?.sequence||file;
+  if(!window.clips && /^https?:$/.test(location.protocol)){
+    try{
+      const response=await fetch(file);
+      if(response.ok)src=URL.createObjectURL(await response.blob());
+    }catch(e){ /* fall back to direct source */ }
+  }
+  sample.src=src;
+  el("download-sample").href=src;
+  sample.load();
+};
 movie.onpause=()=>{playback();drawTime()};
 movie.onseeked=drawTime;
 movie.onerror=()=>el("error").hidden=false;
