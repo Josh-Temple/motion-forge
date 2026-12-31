@@ -50,7 +50,10 @@ motion-forge inspect .local/walk.json --rig-only -o .local/body.rig.json
 motion-forge report .local/walk.json --human --study walk_stop -o .local/walk-report.json
 motion-forge convert .local/walk.json -o .local/walk.bvh
 python -m research.viewer --portable ../motion-forge.html --review ../motion-forge-review.html
+python -m research.reel .local/ten-actions.mp4
 ```
+
+`research.reel` では 10 動作を表の順に連結した 29.1 秒の無音 MP4 を作る。再圧縮せず、動作別の章と出典を付け、元の 873 フレームと照合する。FFmpeg、ffprobe と一時的なシンボリックリンクを利用できる環境で、新しいファイル名を指定する。
 
 検索は同梱の索引を使い、データを取得しない。正本は [共通形式の JSON](docs/FORMAT.md)。m・Y 上・正面 +Z・局所四元数 xyzw。BVH には接地マスク、ライセンス、編集履歴を格納できないため JSON を併存させる。外部 BVH を cm から読むときは `--scale 0.01`、Z 上・正面 −Y は `--z-up` を指定する。
 
