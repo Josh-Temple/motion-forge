@@ -1,1 +1,107 @@
-# motion-forge
+# Motion Forge · Phase 01
+
+骨格を読み込み、動作を作り、編集後の接地・関節・時間の変化を検査する Python ライブラリと CLI。人型の自作 10 動作と連続動作 1 本を同梱。生成には実測原本や外部 API を必要としない。
+
+[比較を開く](viewer/index.html) · [検証報告](docs/REPORT.md) · [知見と次の実験](docs/KNOWLEDGE.md) · [取得目録・利用条件](docs/SOURCES.md) · [再実行](research/README.md) · [作業記録](docs/LOG.md)
+
+## まず動きを見る
+
+リポジトリの ZIP を展開し、**viewer/index.html** をブラウザで開く。GitHub 上で HTML を開くとソース表示になる。スマホ用に動画を埋め込んだ単体 HTML を生成する方法もある。通信・ログイン・常駐サーバーは不要。ファイルのプレビュー機能で JavaScript が動かない場合はブラウザか下表の MP4 を使う。
+
+- 左から **R 実測抜粋 / A 自作の粗いキーポーズ補間 / B 自作の改善版**。上から正面・側面・斜め。同一動作内で縮尺とカメラを固定し、実時間で再生。緑は本人の左、頭部の短い棒は向きの目安。
+- スマホは B の斜めから開始する。全視点、列の切替、コマ送り、動作名を隠す表示、計測表が使える。先に動作を言葉にし、次に数値を見ると視認と測定を分けやすい。
+- [拾う → 運ぶ → 止まる](viewer/media/sequence.mp4) は自作同士の 2 列比較。8.53 秒の [BVH](assets/sequence.bvh) と [接続・把持の検査](reports/sequence.json) を収録。
+
+|動作|CLI の名前|秒|実測の同系 / 対照|比較|自作 B|
+|---|---|---:|---:|---|---|
+|歩く・止まる|walk_stop|2.8|6 / 0|[MP4](viewer/media/walk_stop.mp4)|[BVH](assets/walk_stop.bvh)|
+|走る・減速する|run_brake|2.2|7 / 0|[MP4](viewer/media/run_brake.mp4)|[BVH](assets/run_brake.bvh)|
+|跳ぶ・着地する|jump_land|3.0|8 / 1|[MP4](viewer/media/jump_land.mp4)|[BVH](assets/jump_land.bvh)|
+|気づいて振り向く|notice_turn|1.8|5 / 2|[MP4](viewer/media/notice_turn.mp4)|[BVH](assets/notice_turn.bvh)|
+|座る・立ち上がる|sit_rise|3.2|5 / 1|[MP4](viewer/media/sit_rise.mp4)|[BVH](assets/sit_rise.bvh)|
+|しゃがんで拾う|pickup|3.2|7 / 2|[MP4](viewer/media/pickup.mp4)|[BVH](assets/pickup.bvh)|
+|持ち運ぶ|carry|3.2|4 / 3|[MP4](viewer/media/carry.mp4)|[BVH](assets/carry.bvh)|
+|横移動・方向転換|sidestep|3.6|5 / 1|[MP4](viewer/media/sidestep.mp4)|[BVH](assets/sidestep.bvh)|
+|つまずき・立て直し|stumble|2.1|3 / 4|[MP4](viewer/media/stumble.mp4)|[BVH](assets/stumble.bvh)|
+|疲れた歩行|weary|4.0|5 / 4|[MP4](viewer/media/weary.mp4)|[BVH](assets/weary.bvh)|
+
+CMU の [73 試行](src/motion_forge/data/study.csv) から 32,479 標本を分析。映像の代表 10 件を含む同系 55 件と、部分動作・反例等の対照 18 件。繰り返し演技を含み、人数には換算できない。探索時の振り向き、踏み直し、悲しげな歩行などを類例として採用した。意図や疲労の有無、荷物の重さは確認できない。
+
+## 使い始める
+
+Python 3.11 以上。動画出力に FFmpeg の libx264、映像の照合に ffprobe が必要。Blender・Chromium・MuJoCo は対応する連携検査のみで使う。以下はリポジトリ直下の POSIX シェルで実行する。
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -e '.[dev]'
+mkdir -p .local
+motion-forge --help
+motion-forge search 走る
+motion-forge search walk_stop reference --kind measured
+motion-forge generate walk_stop -o .local/walk.json
+motion-forge inspect .local/walk.json --rig-only -o .local/body.rig.json
+motion-forge report .local/walk.json --human -o .local/walk-report.json
+motion-forge convert .local/walk.json -o .local/walk.bvh
+python -m research.viewer --portable ../motion-forge.html
+```
+
+検索は同梱の索引を使い、データを取得しない。正本は [共通形式の JSON](docs/FORMAT.md)。m・Y 上・正面 +Z・局所四元数 xyzw。BVH には接地マスク、ライセンス、編集履歴を格納できないため JSON を併存させる。外部 BVH を cm から読むときは `--scale 0.01`、Z 上・正面 −Y は `--z-up` を指定する。
+
+### 歩幅を変え、補正を選ぶ
+
+```sh
+motion-forge edit .local/walk.json --stride 0.85 -o .local/short.json
+motion-forge refine .local/short.json --mannequin --audit .local/decision.json -o .local/fixed.json
+motion-forge render .local/short.json .local/fixed.json --human --view all -o .local/repair.mp4
+motion-forge edit .local/walk.json --crop 0 145 --speed 0.9 --ramp-in 0.2 --ramp-out 0.3 --hold 0.25 --mirror -o .local/timed.json
+motion-forge generate weary --tuning '{"weary_swing":6}' -o .local/quiet.json
+motion-forge report assets/walk_stop.bvh --human --markers LeftToeBase RightToeBase -o .local/estimated.json
+```
+
+`--stride` はルート水平移動の倍率。接地を保つには再検査が必要。`refine` は最大 6 候補を同じ接地指定で比べ、急な回転、速度変化、変更幅などが許容範囲を超えると元の動作を残す。JSON の status と rejected を読む。[判定規則と限界](research/README.md#自動補正を再現する) を参照。元のマスクがない場合の推定には `--estimate-missing` が必要。
+
+`--crop` は元の標本番号の半開区間。ランプは動作時間に対する割合、停止保持は秒。生成段階は `--stage block`、`pin`、`final`。視線軸 `--aim`、二節 IK `--ik`、正規化 `--normalize`、ループ `--loop` などは `motion-forge edit --help`、関節可動域は [Python API](src/motion_forge/kinematics.py) を参照。
+
+### 動作をつなぐ
+
+```sh
+motion-forge generate notice_turn -o .local/turn.json
+motion-forge match .local/walk.json .local/turn.json --overlap 0.30 --max-head 0.20 -o .local/candidate.json
+motion-forge join .local/walk.json .local/turn.json --overlap 0.30 \
+  --stabilize LeftUpLeg LeftLeg LeftFoot LeftToeBase LeftHeel LeftToeBase__end \
+  --stabilize RightUpLeg RightLeg RightFoot RightToeBase RightHeel RightToeBase__end \
+  -o .local/joined.json
+motion-forge report .local/joined.json --human --transition 151 169 -o .local/join-report.json
+motion-forge render .local/joined.json --human --view oblique -o .local/joined.mp4
+python examples/carry_sequence.py --video --output .local/sequence
+```
+
+同じ骨格と FPS が必要。上の例は先頭 169 標本の末尾 18 標本を重ねる。接続候補の提案は自動適用しない。2 本のときに限り、`--trim-tail` と `--skip-head` で各端の短縮標本数を選べる。異なる動作を同じボードに描画するときは長さをそろえる。視点は front / side / oblique / all。
+
+### 骨格を差し替える
+
+```sh
+motion-forge generate quadruped -o .local/quad.json
+motion-forge generate tripod -o .local/six.json
+motion-forge render .local/six.json --view side -o .local/six.mp4
+python examples/robot_exchange.py .local/handoff
+```
+
+[Blender Python・GLB 書出し・asset-forge とのファイル交換・MuJoCo](docs/INTEGRATION.md) に例がある。Blender がある環境では `python -m research.library .local/motion-forge.blend` で 11 本を 1 リグにまとめ、再読検査できる。任意階層の FK と BVH を共通化し、人体固有の生成器・計測・描画はアダプターに分離した。四脚と六脚は機構の例。実際の動物の歩容、実機制御、外部の asset-forge との接続、自然言語の解釈、FBX と glTF の直接入出力は未検証または未実装。
+
+## 検査と追試
+
+```sh
+python -m pytest -q
+python -m ruff check .
+python -m ruff format --check .
+```
+
+[研究用コマンド](research/README.md) に原本なしの再生成、任意取得、比較、検査の手順がある。通常のテストはオフライン。任意の `.[robotics]` 未導入時は該当モジュールをスキップする。独立レビューの対象は [資料](docs/SOURCE_REVIEW.md)、[コード](docs/CORE_REVIEW.md)、[動作名を伏せた比較](docs/BLIND_4.md)。AI による静止画列の評価で、人間の認識率は未測定。関節軌道から床反力・筋活動は推定していない。
+
+## 出典と取り扱い
+
+> The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
+
+CMU Graphics Lab のデータは Bruce Hahne の 2010 年 BVH 変換版から区間を切り出し、軸・長さ・床位置を合わせて集計と棒画への投影に使用した。100STYLE は Ian Mason、Sebastian Starke、Taku Komura（2022）の [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) の 1 例を単位変換して別途互換性検査に使用。[取得先、改変、条件と謝辞](docs/SOURCES.md) を参照。第三者の元ファイルは同梱しない。[自作 BVH](assets/README.md) に第三者のライセンスを適用したり、プロジェクト全体への一括許諾を付与したりしていない。
