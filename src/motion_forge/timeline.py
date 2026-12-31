@@ -1,0 +1,155 @@
+"""Time, stride, transitions and locomotion cycles."""
+
+import numpy as np
+
+from .model import Clip
+from .rigging import place
+from .rotation import mix
+
+
+def smooth(x):
+    x = np.clip(x, 0, 1)
+    return x * x * (3 - 2 * x)
+
+
+def sample(clip, times, fps):
+    """Resample source seconds in order (or in reverse), with nearest contact masks."""
+    times = np.asarray(times, dtype=float)
+    if (
+        times.ndim != 1
+        or not len(times)
+        or not np.isfinite(times).all()
+        or times.min() < -1e-9
+        or times.max() > clip.duration + 1e-9
+    ):
+        raise ValueError("sample times outside clip")
+    index = np.clip(times * clip.fps, 0, len(clip) - 1)
+    a = index.astype(int)
+    b = np.minimum(a + 1, len(clip) - 1)
+    weight = (index - a)[:, None]
+    t = clip.translations
+    return clip.edited(
+        f"sample n={len(times)} fps={fps}",
+        fps=fps,
+        local=mix(clip.local[a], clip.local[b], weight),
+        translations=t[a] + weight[..., None] * (t[b] - t[a]),
+        contacts={k: v[np.rint(index).astype(int)] for k, v in clip.contacts.items()},
+    )
+
+
+def retime(clip, speed=1.0, *, fps=None, ramp_in=0.0, ramp_out=0.0, hold=0.0):
+    """Change average speed, smoothly accelerate/decelerate, optionally hold the end.
+
+    Ramps are fractions of the new active interval. Integrate a trapezoidal velocity
+    profile, then normalize its area so no source frames are lost at the endpoints.
+    """
+    if not 0 < speed < np.inf or min(ramp_in, ramp_out, hold) < 0 or ramp_in + ramp_out > 1:
+        raise ValueError("invalid speed, ramps or hold duration")
+    fps = clip.fps if fps is None else fps
+    if not 0 < fps < np.inf:
+        raise ValueError("invalid fps")
+    intervals = max(int(len(clip) > 1), round(clip.duration * fps / speed))
+    x = np.linspace(0, 1, intervals + 1)
+    area = 1 - 0.5 * (ramp_in + ramp_out)
+    integral = x - 0.5 * ramp_in
+    if ramp_in:
+        integral = np.where(x < ramp_in, 0.5 * x * x / ramp_in, integral)
+    if ramp_out:
+        integral = np.where(x > 1 - ramp_out, area - 0.5 * (1 - x) ** 2 / ramp_out, integral)
+    times = np.pad(
+        np.clip(integral / area, 0, 1) * clip.duration, (0, round(hold * fps)), mode="edge"
+    )
+    return sample(clip, times, fps).edited(f"speed={speed} ramps={ramp_in},{ramp_out} hold={hold}")
+
+
+def stride(clip, factor):
+    """Scale horizontal root travel. Replant annotated feet after large changes."""
+    if not 0 < factor < np.inf:
+        raise ValueError("invalid stride")
+    t = clip.translations.copy()
+    t[:, 0, [0, 2]] += (factor - 1) * (clip.root[:, [0, 2]] - clip.root[0, [0, 2]])
+    return clip.edited(f"stride={factor}", translations=t)
+
+
+def _compatible(a, b):
+    if (
+        a.rig.names != b.rig.names
+        or a.rig.parents != b.rig.parents
+        or a.rig.ends != b.rig.ends
+        or not np.allclose(a.rig.offsets, b.rig.offsets, rtol=0, atol=1e-8)
+        or not np.allclose(a.rig.rest, b.rig.rest, rtol=0, atol=1e-8)
+        or not np.isclose(a.fps, b.fps, atol=1e-8, rtol=0)
+    ):
+        raise ValueError("retarget and resample to matching rigs and fps first")
+
+
+def blend(a, b, weight):
+    """Blend equal-length tracks, preserving only jointly annotated contact keys."""
+    _compatible(a, b)
+    if len(a) != len(b):
+        raise ValueError("blend needs equal sample counts")
+    w = np.broadcast_to(weight, (len(a),))
+    if not np.all((0 <= w) & (w <= 1)):
+        raise ValueError("blend weight outside [0,1]")
+    contacts = {
+        k: np.where(w < 0.5, a.contacts[k], b.contacts[k]) for k in a.contacts if k in b.contacts
+    }
+    return a.edited(
+        "blend",
+        sources=a.sources + b.sources,
+        local=mix(a.local, b.local, w[:, None]),
+        translations=a.translations + (b.translations - a.translations) * w[:, None, None],
+        contacts=contacts,
+        meta={
+            "history": a.meta.get("history", []),
+            "other_history": b.meta.get("history", []),
+            "contacts": "nearest blend contributor",
+        },
+    )
+
+
+def join(a: Clip, b: Clip, seconds=0.3, *, yaw=0.0):
+    """Overlap two clips with horizontal midpoint registration and smooth SLERP."""
+    _compatible(a, b)
+    n = round(seconds * a.fps)
+    if not 2 <= n <= min(len(a), len(b)):
+        raise ValueError("overlap must fit both clips and contain at least two samples")
+    b = place(b, yaw)
+    anchor = (n - 1) // 2
+    delta = a.root[-n + anchor, [0, 2]] - b.root[anchor, [0, 2]]
+    b = place(b, origin=delta)
+    mid = blend(a.crop(len(a) - n, len(a)), b.crop(0, n), smooth(np.linspace(0, 1, n)))
+
+    def merge(x, y, z):
+        return np.concatenate([x[:-n], y, z[n:]])
+
+    return mid.edited(
+        f"join overlap={n} yaw={yaw}",
+        local=merge(a.local, mid.local, b.local),
+        translations=merge(a.translations, mid.translations, b.translations),
+        contacts={k: merge(a.contacts[k], v, b.contacts[k]) for k, v in mid.contacts.items()},
+    )
+
+
+def loop(clip, seconds=0.2):
+    """Crossfade tail into the next head. Last sample duplicates first plus travel.
+
+    Use [0:-1] for repetition, adding the returned root displacement each cycle.
+    """
+    n = round(seconds * clip.fps)
+    if n < 2 or 2 * n >= len(clip):
+        raise ValueError("loop needs two non-overlapping windows and a body")
+    # Keep a complete cycle from start of overlap to start of next overlap.
+    travel = clip.root[-n, [0, 2]] - clip.root[0, [0, 2]]
+    head = place(clip.crop(0, n), origin=clip.root[0, [0, 2]] + travel)
+    mid = blend(clip.crop(len(clip) - n, len(clip)), head, smooth(np.linspace(0, 1, n)))
+
+    def combine(x, y):
+        return np.concatenate([x[n - 1 : -n], y])
+
+    return clip.edited(
+        f"loop overlap={n}",
+        local=combine(clip.local, mid.local),
+        translations=combine(clip.translations, mid.translations),
+        contacts={k: combine(v, mid.contacts[k]) for k, v in clip.contacts.items()},
+    )
