@@ -10,6 +10,7 @@ from .authoring import ACTIONS, SUPPORTS, Tuning, generate
 from .catalog import search
 from .contacts import agreement, episodes
 from .gait import gait
+from .joining import checked_match, joined
 from .kinematics import Limb, aim, plant, solve_two_bone
 from .metrics import braking, human_features, infer_contacts, quality, seam, transition
 from .model import load, load_rig, save
@@ -19,7 +20,7 @@ from .render import VIEWS, timed_board, video
 from .rigging import mirror, normalize, retarget
 from .study import compare
 from .support import Support, stabilize
-from .timeline import join, loop, match_overlap, retime, stride
+from .timeline import loop, match_overlap, retime, stride
 
 Z_UP = [[1, 0, 0], [0, 0, 1], [0, -1, 0]]
 DEMOS = {"quadruped": (2, "四脚・対角歩容の機構例"), "tripod": (3, "六脚・交互三脚の機構例")}
@@ -143,14 +144,22 @@ def _run(args):
             views = tuple(VIEWS) if args.view == "all" else (args.view,)
             board = timed_board(clips, views, cell=tuple(args.cell), fps=args.fps, human=args.human)
             return video(board, args.output)
+        if args.mannequin and args.stabilize:
+            raise ValueError("choose either --mannequin or explicit --stabilize chains")
+        specs = SUPPORTS if args.mannequin else _supports(args)
         if op == "match":
-            suggestion = match_overlap(
+            if (specs or args.floor) and not args.checked:
+                raise ValueError("stabilization and floor on match require --checked")
+            matcher = checked_match if args.checked else match_overlap
+            settings = {"supports": specs, "floor": args.floor} if args.checked else {}
+            suggestion = matcher(
                 *clips,
                 args.overlap,
                 head=args.max_head,
                 tail=args.max_tail,
                 yaw=args.yaw,
                 joints=args.joints,
+                **settings,
             )
             return _output(suggestion, args.output)
         if len(clips) < 2:
@@ -160,15 +169,10 @@ def _run(args):
                 raise ValueError("explicit trims require two inputs and nonnegative frame counts")
             a, b = clips
             clips = [a.crop(0, len(a) - args.trim_tail), b.crop(args.skip_head, len(b))]
-        specs = _supports(args)
         c = _masks(clips[0], specs, args.floor)
         for other in clips[1:]:
-            end = len(c)
             other = _masks(other, specs, args.floor)
-            c = join(c, other, args.overlap, yaw=args.yaw)
-            if specs:
-                start = end - round(args.overlap * c.fps)
-                c = stabilize(c, specs, floor=args.floor, window=(start, end))
+            c = joined(c, other, args.overlap, yaw=args.yaw, floor=args.floor, supports=specs)
     else:
         if op == "inspect" and args.rig_only:
             rig = load_rig(args.input, scale=args.scale, basis=Z_UP if args.z_up else None)
@@ -374,7 +378,11 @@ def parser():
                 help="max joint displacement (m), default scales with support error and leg length",
             )
             s.add_argument("--audit", help="write decisions as JSON, default stdout")
-        if name in ("edit", "generate", "join", "refine"):
+        if name in ("join", "match"):
+            s.add_argument(
+                "--mannequin", action="store_true", help="stabilize both built-in leg chains"
+            )
+        if name in ("edit", "generate", "join", "match", "refine"):
             s.add_argument(
                 "--stabilize",
                 nargs="+",
@@ -383,7 +391,7 @@ def parser():
                 help="BASE MID TIP MARKER [SOLE ...], repeat for each leg. "
                 "Solve all legs with root height adjustment. In refine, missing masks require --estimate-missing.",
             )
-        if name in ("edit", "generate", "report", "join", "refine"):
+        if name in ("edit", "generate", "report", "join", "match", "refine"):
             s.add_argument("--floor", type=_finite, default=0.0)
         if name == "inspect":
             s.add_argument("--rig-only", action="store_true", help="read/write a standalone rig")
@@ -394,6 +402,11 @@ def parser():
             s.add_argument("--target-z-up", action="store_true")
             s.add_argument("--travel-scale", type=_finite, default=1.0)
         if name == "match":
+            s.add_argument(
+                "--checked",
+                action="store_true",
+                help="compare the actual proposed join with the full join and report reasons",
+            )
             s.add_argument(
                 "--max-head", type=_finite, default=0.0, help="allowed B prefix trim in seconds"
             )
