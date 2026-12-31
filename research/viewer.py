@@ -128,52 +128,72 @@ def build():
     return data
 
 
-def package(path=None, *, review=False):
+PUBLIC_SITE = "https://josh-temple.github.io/motion-forge/"
+EXTRA_VIDEOS = ("sequence", "elbows", "tripod", "joins", "swing")
+ASSETS = (*ACTIONS, "sequence")
+
+
+def inline_files(html, root, template):
+    """Bundle only the scripts and styles referenced by the selected page."""
+    for name in ("site.css", "studio.css", "player.css"):
+        tag = f'<link rel="stylesheet" href="{name}">'
+        if tag in html:
+            html = html.replace(tag, "<style>" + (root / name).read_text("utf-8") + "</style>")
+    for name in ("bvh.js", "studio.js", "review.js", "player.js"):
+        tag = f'<script src="{name}"></script>'
+        if tag in html:
+            html = html.replace(tag, "<script>" + (root / name).read_text("utf-8") + "</script>")
+    # Standalone editions are independently named. Only a deliberate click on a link
+    # navigates to another page. No external requests are needed to use this page.
+    for name in ("index.html", "review.html", "studio.html"):
+        target = "#" if name == template else PUBLIC_SITE + name
+        html = html.replace(f'href="{name}"', f'href="{target}"')
+    return html
+
+
+def package(path=None, *, review=False, studio=False):
+    if review and studio:
+        raise ValueError("choose one edition per file")
     data = build()
     script = "const studies=" + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n"
     out = Path("viewer")
     (out / "data.js").write_text(script, encoding="utf-8")
-    if path:
-        if path.resolve().is_relative_to(Path.cwd().resolve()):
-            raise ValueError("choose an output outside the checkout")
-        media = {
-            r["id"]: "data:video/mp4;base64,"
-            + base64.b64encode((out / "media" / (r["id"] + ".mp4")).read_bytes()).decode("ascii")
-            for r in (
-                data
-                if review
-                else [
-                    *data,
-                    {"id": "sequence"},
-                    {"id": "elbows"},
-                    {"id": "tripod"},
-                    {"id": "joins"},
-                    {"id": "swing"},
-                ]
-            )
-        }
+    if not path:
+        return
+    if path.resolve().is_relative_to(Path.cwd().resolve()):
+        raise ValueError("choose an output outside the checkout")
+    if studio:
+        template = "studio.html"
+        library = {key: Path(f"assets/{key}.bvh").read_text("utf-8") for key in ASSETS}
+        script += "window.libraryBVH=" + json.dumps(library).replace("<", "\\u003c") + ";"
+    else:
         template = "review.html" if review else "index.html"
-        html = (out / template).read_text(encoding="utf-8")
-        if review:
-            code = (out / "review.js").read_text(encoding="utf-8")
-            html = html.replace(
-                '<script src="review.js"></script>', "<script>" + code + "</script>"
-            )
-        html = html.replace(
-            '<script src="data.js"></script>',
-            "<script>" + script + "window.clips=" + json.dumps(media) + ";</script>",
-        )
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(html, encoding="utf-8")
+        media = {
+            key: "data:video/mp4;base64,"
+            + base64.b64encode((out / "media" / (key + ".mp4")).read_bytes()).decode("ascii")
+            for key in (ACTIONS if review else (*ACTIONS, *EXTRA_VIDEOS))
+        }
+        script += "window.clips=" + json.dumps(media) + ";"
+    html = inline_files((out / template).read_text(encoding="utf-8"), out, template)
+    html = html.replace(
+        '<script src="data.js"></script>',
+        "<script>" + script + "</script>",
+    )
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(html, encoding="utf-8")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--portable", type=Path)
     parser.add_argument("--review", type=Path, help="standalone unlabelled video test")
+    parser.add_argument("--studio", type=Path, help="standalone editor with 11 authored BVHs")
     args = parser.parse_args()
-    if args.review and args.portable and args.review.resolve() == args.portable.resolve():
-        parser.error("choose two distinct destinations")
+    outputs = [p.resolve() for p in (args.portable, args.review, args.studio) if p]
+    if len(set(outputs)) != len(outputs):
+        parser.error("choose distinct destinations")
     package(args.portable)
     if args.review:
         package(args.review, review=True)
+    if args.studio:
+        package(args.studio, studio=True)

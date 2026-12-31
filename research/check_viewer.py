@@ -20,9 +20,9 @@ class Quiet(SimpleHTTPRequestHandler):
 
 
 @contextmanager
-def serve():
+def serve(directory="viewer"):
     host = "127.0.0.1"
-    with ThreadingHTTPServer((host, 0), partial(Quiet, directory="viewer")) as server:
+    with ThreadingHTTPServer((host, 0), partial(Quiet, directory=directory)) as server:
         t = Thread(target=server.serve_forever, daemon=True)
         t.start()
         try:
