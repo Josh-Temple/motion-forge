@@ -114,8 +114,8 @@ def blend(a, b, weight):
     )
 
 
-def join(a: Clip, b: Clip, seconds=0.3, *, yaw=0.0):
-    """Overlap two clips with horizontal midpoint registration and smooth SLERP."""
+def join(a: Clip, b: Clip, seconds=0.3, *, yaw=0.0, travel="position"):
+    """Smooth SLERP with midpoint position registration or blended XZ increments."""
     _compatible(a, b)
     n = round(seconds * a.fps)
     if not 2 <= n <= min(len(a), len(b)):
@@ -129,10 +129,27 @@ def join(a: Clip, b: Clip, seconds=0.3, *, yaw=0.0):
     def merge(x, y, z):
         return np.concatenate([x[:-n], y, z[n:]])
 
+    translations = merge(a.translations, mid.translations, b.translations)
+    if travel == "velocity":
+        if n < 3:
+            raise ValueError("velocity blending needs three samples")
+        # Blend displacements on the shared clock. Unlike a position crossfade,
+        # this has no velocity term from changes in the blending weight itself.
+        xz = [0, 2]
+        da = np.diff(a.root[-n:, xz], axis=0)
+        db = np.diff(b.root[:n, xz], axis=0)
+        weight = smooth(np.linspace(0, 1, n - 1))[:, None]
+        path = a.translations[-n, 0, xz] + np.cumsum(da + (db - da) * weight, axis=0)
+        stop = len(a)
+        delta = path[-1] - translations[stop - 1, 0, xz]
+        translations[stop - n + 1 : stop, 0, xz] = path
+        translations[stop:, 0, xz] += delta
+    elif travel != "position":
+        raise ValueError("travel must be position or velocity")
     return mid.edited(
-        f"join overlap={n} yaw={yaw}",
+        f"join overlap={n} yaw={yaw}" + (" velocity" if travel == "velocity" else ""),
         local=merge(a.local, mid.local, b.local),
-        translations=merge(a.translations, mid.translations, b.translations),
+        translations=translations,
         contacts={k: merge(a.contacts[k], v, b.contacts[k]) for k, v in mid.contacts.items()},
     )
 

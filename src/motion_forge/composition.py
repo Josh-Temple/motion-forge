@@ -4,6 +4,7 @@ import numpy as np
 
 from .authoring import SUPPORTS, Tuning, generate
 from .joining import assess_join, joined, rejection_reasons, source_peaks, transition_warnings
+from .kinematics import runs
 from .metrics import norm, quality, transition
 from .recipe import validate
 from .rigging import mirror
@@ -76,22 +77,46 @@ def _sizes(a, b, fps, requested):
     return list(dict.fromkeys(sizes))
 
 
+def short_swings(clip, start, stop):
+    """Brief gaps flanked by two planned stances, touching this overlap."""
+    events = []
+    for marker, mask in clip.contacts.items():
+        for lo, hi in runs(~mask):
+            if not lo or hi == len(clip) or lo >= stop or hi <= start or hi - lo >= 0.08 * clip.fps:
+                continue
+            events.append(dict(marker=marker, start=int(lo), stop=int(hi)))
+    return events
+
+
 def _options(prefix, a, b, sizes, stills, hold):
     yaw = _heading(prefix)
     limits = source_peaks(a, b)
     candidates, records = [], []
-    for n in sizes:
+    methods = ("position", "velocity") if len(sizes) > 1 else ("position",)
+    for method, n in ((m, n) for m in methods for n in sizes):
         # A hold ends precisely at the first frame of the blend. Its duration
         # therefore does not shrink when different overlap lengths are tried.
         left = _append_still(prefix, hold + n - 1) if hold else prefix
         start, stop = len(left) - n, len(left)
-        out = joined(left, b, n / prefix.fps, yaw=yaw, supports=SUPPORTS)
+        out = joined(left, b, n / prefix.fps, yaw=yaw, supports=SUPPORTS, travel=method)
         out = _lock_stills(out, stills)
         result = assess_join(out, start, stop, supports=SUPPORTS)
         warnings = transition_warnings(result, limits)
+        gaps = short_swings(out, start, stop)
+        if gaps:
+            warnings.append("short_swing")
         reasons = rejection_reasons(records[0]["metrics"], result) + warnings if records else []
         candidates.append(out)
-        records.append(dict(overlap_frames=n, metrics=result, warnings=warnings, rejected=reasons))
+        records.append(
+            dict(
+                overlap_frames=n,
+                travel=method,
+                metrics=result,
+                short_swings=gaps,
+                warnings=warnings,
+                rejected=reasons,
+            )
+        )
     chosen = min(
         (i for i, r in enumerate(records) if not r["rejected"]),
         key=lambda i: records[i]["metrics"]["local"]["velocity_change_max_m_s"],
@@ -132,6 +157,8 @@ def _assemble(plan, clips):
         final = transition(out, first["start"], first["stop"])
         record["final"] = final
         problems = transition_warnings({"local": final}, record["source_peaks"])
+        if short_swings(out, first["start"], first["stop"]):
+            problems.append("short_swing")
         if not final["support_pairs"]:
             problems.append("no_support_pairs")
         elif final["slide_mean_m_s"] > 1e-5:
@@ -164,7 +191,12 @@ def _assemble(plan, clips):
         segments=segments,
         stills=pauses,
         joins=[
-            dict(start=d["final"]["start"], stop=d["final"]["stop"], yaw_rad=d["yaw_rad"])
+            dict(
+                start=d["final"]["start"],
+                stop=d["final"]["stop"],
+                yaw_rad=d["yaw_rad"],
+                travel=d["trials"][d["selected"]]["travel"],
+            )
             for d in decisions
         ],
         warnings=warnings,

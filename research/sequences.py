@@ -30,6 +30,9 @@ def run(fps=60):
             yield dict(
                 **row,
                 trial=i,
+                travel=r["travel"],
+                short_swings=len(r["short_swings"]),
+                distance_m=metrics["whole"]["root_planar_path_m"],
                 chosen=i == d["selected"],
                 overlap=r["overlap_frames"],
                 frames=metrics["frames"],

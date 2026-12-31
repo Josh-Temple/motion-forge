@@ -9,9 +9,9 @@ from .support import stabilize
 from .timeline import join, match_overlap
 
 
-def joined(a, b, seconds, *, yaw=0.0, floor=0.0, supports=()):
+def joined(a, b, seconds, *, yaw=0.0, floor=0.0, supports=(), travel="position"):
     """Register, blend, then optionally correct the same half-open overlap."""
-    out = join(a, b, seconds, yaw=yaw)
+    out = join(a, b, seconds, yaw=yaw, travel=travel)
     if supports:
         window = (len(a) - round(seconds * a.fps), len(a))
         out = stabilize(out, supports, window=window, floor=floor)
@@ -41,6 +41,7 @@ def assess_join(out, start, stop, floor=0.0, supports=()):
             "angle_step_max_deg": baseline["angle_step_max_deg"],
             "root_accel_peak_m_s2": baseline["root_accel_peak_m_s2"],
             "sole_penetration_max_m": penetration,
+            "root_planar_path_m": baseline["root_planar_path_m"],
         },
     )
 
