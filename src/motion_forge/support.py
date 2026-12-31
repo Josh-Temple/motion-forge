@@ -20,7 +20,7 @@ class Support:
     sole: tuple[str, ...] = ()
 
 
-def _path(points, mask, floor, scale):
+def _path(points, mask, floor, scale, preserve_swing=False):
     """Least squares proximity + curvature, eliminating equality constraints at anchors."""
     n = len(points)
     out = points.copy()
@@ -31,8 +31,10 @@ def _path(points, mask, floor, scale):
     if n > 2 and free.any() and mask.any() and scale:
         d2 = diags([1.0, -2.0, 1.0], [0, 1, 2], shape=(n - 2, n))
         h = (eye(n) + scale**4 * (d2.T @ d2)).tocsr()[free]
-        rhs = points[free] - h[:, mask] @ out[mask]
-        out[free] = spsolve(h[:, free].tocsc(), rhs)
+        # Penalize curvature of either the final path or only its displacement.
+        reference = points if preserve_swing else np.zeros_like(points)
+        rhs = (points - reference)[free] - h[:, mask] @ (out - reference)[mask]
+        out[free] = reference[free] + spsolve(h[:, free].tocsc(), rhs)
     return out
 
 
@@ -86,12 +88,21 @@ def _weights(mask, window, scale, delta):
 
 
 def stabilize(
-    clip: Clip, supports, *, floor=0.0, smoothing=0.045, reserve=10.0, max_drop=0.1, window=None
+    clip: Clip,
+    supports,
+    *,
+    floor=0.0,
+    smoothing=0.045,
+    reserve=10.0,
+    max_drop=0.1,
+    window=None,
+    preserve_swing=False,
 ):
     """Plan swing paths, lower a shared root where needed, then solve all legs.
 
     smoothing is a characteristic time in seconds. reserve is the requested knee
     flexion margin in degrees. max_drop limits vertical root adjustment (metres).
+    preserve_swing regularizes the change to the swing path instead of its absolute curvature.
     A half-open frame window limits editing to the chosen transition, intersecting
     stances and neighbouring fades, including root adjustment on adjacent frames.
     No horizontal root motion or bone lengths are changed. If orientation and
@@ -123,7 +134,7 @@ def stabilize(
         if any(tip not in _ancestors(rig, j) for j in ids) or spec.marker not in clip.contacts:
             raise ValueError("marker needs a mask and all sole points must belong to the tip")
         i = ids[0]
-        marker = _path(p[:, i], clip.contacts[spec.marker], floor, scale)
+        marker = _path(p[:, i], clip.contacts[spec.marker], floor, scale, preserve_swing)
         lower = floor + p[:, i, 1] - np.min(p[:, ids, 1], axis=1)
         marker[:, 1] = np.maximum(marker[:, 1], lower)
         weight = _weights(clip.contacts[spec.marker], window, scale, marker - p[:, i])
@@ -151,5 +162,5 @@ def stabilize(
         out = result
     return out.edited(
         f"stabilize {supports} floor={floor} smoothing={smoothing} "
-        f"reserve={reserve} max_drop={max_drop} window={window}"
+        f"reserve={reserve} max_drop={max_drop} window={window} preserve_swing={preserve_swing}"
     )

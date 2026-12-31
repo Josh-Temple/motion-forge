@@ -325,7 +325,7 @@ def parser():
             s.add_argument(
                 "--max-edit",
                 type=_finite,
-                help="max joint displacement (m), default 20%% of shortest limb",
+                help="max joint displacement (m), default scales with support error and leg length",
             )
             s.add_argument("--audit", help="write decisions as JSON, default stdout")
         if name in ("edit", "generate", "join", "refine"):

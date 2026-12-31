@@ -1,7 +1,6 @@
 """Conservative contact repair. No learned or perceptual naturalness score."""
 
 from dataclasses import asdict
-from itertools import product
 
 import numpy as np
 
@@ -75,11 +74,14 @@ def refine(clip, supports, *, floor=0.0, max_growth=0.05, max_edit=None):
         float((norm(pos0[:, a] - pos0[:, b]) + norm(pos0[:, b] - pos0[:, c])).min())
         for a, b, c in ids
     )
-    limit = length * 0.2 if max_edit is None else max_edit
-    if not np.isfinite([floor, max_growth, limit]).all() or min(max_growth, limit) < 0:
-        raise ValueError("finite floor and finite nonnegative limits required")
     soles = [clip.rig.index(name) for s in supports for name in (s.marker, *s.sole)]
     before = _measure(clip, pos0, soles, floor)
+    error = max(
+        before["stance_path_max_m"] or 0, before["sole_penetration_m"], before["float_max_m"] or 0
+    )
+    limit = min(0.2 * length, 2 * error + 0.001 * length) if max_edit is None else max_edit
+    if not np.isfinite([floor, max_growth, limit]).all() or min(max_growth, limit) < 0:
+        raise ValueError("finite floor and finite nonnegative limits required")
     trials = []
     audit = dict(
         version="motion-forge-refine/1",
@@ -100,16 +102,25 @@ def refine(clip, supports, *, floor=0.0, max_growth=0.05, max_edit=None):
     elif before["slide_mean_m_s"] <= 1e-6:
         audit["status"] = "already_stationary"
     else:
-        for smoothing, reserve in product((0.02, 0.045, 0.08), (0, 10)):
-            settings = dict(smoothing=smoothing, reserve=reserve, max_drop=0.1 * length)
+        for smoothing, reserve, preserve in (
+            (0.02, 0, True),
+            (0.045, 0, True),
+            (0.08, 0, True),
+            (0.02, 0, False),
+            (0.045, 10, False),
+            (0.08, 10, False),
+        ):
+            settings = dict(
+                smoothing=smoothing, reserve=reserve, preserve_swing=preserve, max_drop=0.1 * length
+            )
             candidate = stabilize(clip, supports, floor=floor, **settings)
             row = _measure(candidate, pos0, soles, floor)
             rejected = _violations(row, before, max_growth, limit)
             trials.append(dict(settings=settings, metrics=row, rejected=rejected))
             rank = (
                 round(row["slide_mean_m_s"], 6),
-                row["velocity_change_max_m_s"],
                 row["max_edit_m"],
+                row["velocity_change_max_m_s"],
             )
             if not rejected and (key is None or rank < key):
                 key, best = rank, candidate

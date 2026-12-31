@@ -50,6 +50,7 @@ def main():
             trials=len(trials),
             eligible=sum(not t["rejected"] for t in trials),
             smoothing_s=trials[ix]["settings"]["smoothing"] if ix is not None else None,
+            preserve_swing=trials[ix]["settings"]["preserve_swing"] if ix is not None else None,
             reserve_deg=trials[ix]["settings"]["reserve"] if ix is not None else None,
             rejected=" ".join(f"{k}({v})" for k, v in reasons.most_common()),
         )

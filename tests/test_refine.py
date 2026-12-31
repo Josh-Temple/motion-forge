@@ -83,3 +83,22 @@ def test_cli_requires_explicit_estimation(tmp_path, monkeypatch):
     row = json.loads((tmp_path / "decision.json").read_text())
     assert "estimated" in row["contact_method"]
     assert load("output.json").meta["contacts"] == row["contact_method"]
+
+
+def test_small_resampling_error_never_rewrites_the_swing():
+    from motion_forge.timeline import retime
+
+    c = retime(generate("walk_stop"), fps=24)
+    out, audit = refine(c, SUPPORTS)
+    assert audit["status"] == "repaired"
+    assert audit["trials"][audit["selected"]]["settings"]["preserve_swing"]
+    assert audit["output"]["max_edit_m"] < 5e-4
+    assert quality(out)["slide_mean_m_s"] < 1e-7
+
+
+def test_rejects_all_when_a_longer_stride_has_large_velocity_changes():
+    c = stride(generate("walk_stop"), 1.15)
+    out, audit = refine(c, SUPPORTS)
+    assert audit["status"] == "kept_input"
+    assert all("velocity_change_max_m_s" in row["rejected"] for row in audit["trials"])
+    assert_allclose(c.fk()[0], out.fk()[0])
