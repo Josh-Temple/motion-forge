@@ -20,6 +20,7 @@ from .render import VIEWS, timed_board, video
 from .rigging import mirror, normalize, retarget
 from .study import compare
 from .support import Support, stabilize
+from .swing import smooth_swing
 from .timeline import loop, match_overlap, retime, stride
 
 Z_UP = [[1, 0, 0], [0, 0, 1], [0, -1, 0]]
@@ -49,7 +50,7 @@ def _supports(args):
     specs = []
     for names in args.stabilize or []:
         if len(names) < 4:
-            raise ValueError("--stabilize needs BASE MID TIP MARKER [SOLE ...]")
+            raise ValueError("a leg needs BASE MID TIP MARKER [SOLE ...]")
         specs.append(Support(Limb(*names[:3]), names[3], tuple(names[4:])))
     return specs
 
@@ -194,22 +195,26 @@ def _run(args):
                 ),
                 args.output,
             )
-        if op == "refine":
+        if op in ("refine", "swing"):
             if args.audit and Path(args.audit).resolve() in {
                 Path(args.input).resolve(),
                 Path(args.output).resolve(),
             }:
                 raise ValueError("--audit must be a separate path")
             if Path(args.output).resolve() == Path(args.input).resolve():
-                raise ValueError("refine requires a new output path")
+                raise ValueError(f"{op} requires a new output path")
             if bool(args.mannequin) == bool(args.stabilize):
-                raise ValueError("choose either --mannequin or explicit --stabilize chains")
+                option = "--leg" if op == "swing" else "--stabilize"
+                raise ValueError(f"choose either --mannequin or explicit {option} chains")
             specs = SUPPORTS if args.mannequin else _supports(args)
-            if args.estimate_missing:
-                c = _masks(c, specs, args.floor)
-            c, audit = refine(
-                c, specs, floor=args.floor, max_growth=args.max_growth, max_edit=args.max_edit
-            )
+            if op == "swing":
+                c, audit = smooth_swing(c, specs, floor=args.floor, max_edit=args.max_edit)
+            else:
+                if args.estimate_missing:
+                    c = _masks(c, specs, args.floor)
+                c, audit = refine(
+                    c, specs, floor=args.floor, max_growth=args.max_growth, max_edit=args.max_edit
+                )
         if op == "report":
             reference = c
             if args.contact_rule is not None and not args.markers:
@@ -270,7 +275,7 @@ def _run(args):
         order=args.order,
         basis=Z_UP if args.output_z_up else None,
     )
-    if op == "refine":
+    if op in ("refine", "swing"):
         _output(audit, args.audit)
 
 
@@ -287,6 +292,10 @@ def parser():
             "crop, retime, stride, reflect, normalize, loop, aim, solve and pin, in that order",
         ),
         ("refine", "compare six floor repairs and keep input if none meets the limits"),
+        (
+            "swing",
+            "reduce sudden leg rotations on a JSON clip with annotated stances and audit the result",
+        ),
         ("retarget", "transfer rest-relative rotations to a target clip's rig"),
         ("match", "suggest trims by pose, velocity and contact agreement"),
         ("join", "crossfade two or more clips on a common rig"),
@@ -359,8 +368,26 @@ def parser():
             s.add_argument(
                 "--plant", nargs=4, action="append", metavar=("BASE", "MID", "TIP", "MARKER")
             )
-        if name == "refine":
+        if name in ("refine", "swing"):
             s.add_argument("--mannequin", action="store_true", help="use both built-in leg chains")
+            s.add_argument("--audit", help="write decisions as JSON, default stdout")
+            s.add_argument(
+                "--max-edit",
+                type=_finite,
+                help="max displacement of any joint in metres. Default scales with support error and leg length"
+                if name == "refine"
+                else "max displacement of any joint in metres. Default 2%% of shortest chain length",
+            )
+        if name == "swing":
+            s.add_argument(
+                "--leg",
+                dest="stabilize",
+                nargs="+",
+                action="append",
+                metavar="JOINT",
+                help="BASE MID TIP MARKER [SOLE ...], repeat for every floor mask in the input JSON",
+            )
+        if name == "refine":
             s.add_argument(
                 "--estimate-missing",
                 action="store_true",
@@ -372,12 +399,6 @@ def parser():
                 default=0.05,
                 help="fractional allowance on kinematic peaks",
             )
-            s.add_argument(
-                "--max-edit",
-                type=_finite,
-                help="max joint displacement (m), default scales with support error and leg length",
-            )
-            s.add_argument("--audit", help="write decisions as JSON, default stdout")
         if name in ("join", "match"):
             s.add_argument(
                 "--mannequin", action="store_true", help="stabilize both built-in leg chains"
@@ -391,7 +412,7 @@ def parser():
                 help="BASE MID TIP MARKER [SOLE ...], repeat for each leg. "
                 "Solve all legs with root height adjustment. In refine, missing masks require --estimate-missing.",
             )
-        if name in ("edit", "generate", "report", "join", "match", "refine"):
+        if name in ("edit", "generate", "report", "join", "match", "refine", "swing"):
             s.add_argument("--floor", type=_finite, default=0.0)
         if name == "inspect":
             s.add_argument("--rig-only", action="store_true", help="read/write a standalone rig")

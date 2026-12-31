@@ -87,6 +87,10 @@ def build():
     references = {r["action"]: r for r in read("measured") if r["role"] == "reference"}
     authored = {(r["action"], r["stage"]): r for r in read("authored")}
     peaks = {(r["action"], r["role"], r["event"]): event_info(r) for r in read("peaks")}
+    knee = {
+        x["action"]: x
+        for x in json.loads(Path("reports/knee_detail.json").read_text(encoding="utf-8"))
+    }
     data = []
     for key, (duration, label) in ACTIONS.items():
         ref = references[key]
@@ -114,6 +118,7 @@ def build():
                 last=int(ref["last"]),
                 stats=stats,
                 notes=list(NOTES[key]),
+                swing=knee.get(key),
                 events=[
                     [peaks[key, role, event] for role in ("reference", "block", "final")]
                     for event in ("rotation", "slide")
@@ -143,6 +148,7 @@ def package(path=None, *, review=False):
                     {"id": "elbows"},
                     {"id": "tripod"},
                     {"id": "joins"},
+                    {"id": "swing"},
                 ]
             )
         }

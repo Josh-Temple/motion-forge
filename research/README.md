@@ -42,6 +42,8 @@ python -m research.check_blender
 
 [支持区間とピークの診断](CONTACTS.md) に接地指定と同じ時間軸での照合、検出器・床高・標本化を変えた 720 条件、ビューアへのピーク時刻の反映手順を記載。
 
+[遊脚の急変に対する補正](SWING.md) に二階差分、二節の脚を解き直す方法、候補ごとの棄却基準を記載した。60 fps の脚部動画と拡大図は元の A/B 比較から独立して再生成できる。
+
 ## スマホ表示の再検査
 
 ```sh
@@ -113,7 +115,7 @@ robots の `--cache` は unitree_g1 と unitree_go2 サブディレクトリの�
 
 ## 多脚の歩行周期・支持の比較
 
-[六脚歩行の位相と支持の検査](GAIT.md) に歩行記録 1 例と、原本不要の手続き生成 60 条件を分けて記録した。動画 14 本を再生成するときは、`python -m research.tripod --video viewer/media/tripod.mp4` と `python -m research.checked --video viewer/media/joins.mp4` も実行してから `research.check_video` で照合する。
+[六脚歩行の位相と支持の検査](GAIT.md) に歩行記録 1 例と、原本不要の手続き生成 60 条件を分けて記録した。動画 15 本を再生成するときは、`python -m research.tripod --video viewer/media/tripod.mp4`、`python -m research.checked --video viewer/media/joins.mp4`、`python -m research.swing --video viewer/media/swing.mp4` も実行してから `research.check_video` で照合する。
 
 ## 編集結果と実測範囲の照合
 

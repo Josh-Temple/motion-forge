@@ -90,10 +90,26 @@ thead{background:#dde7e2}
 #notes p{margin:4px 0}
 footer{padding:0 0 24px}
 footer summary{min-height:48px}
-#sample,#arms,#legs,#stitched{width:min(100%,780px);display:block;aspect-ratio:22/19;background:var(--paper);margin:0 auto 12px;border-radius:10px}
+#sample,#arms,#legs,#stitched,#knees{width:min(100%,780px);display:block;aspect-ratio:22/19;background:var(--paper);margin:0 auto 12px;border-radius:10px}
 #arms{aspect-ratio:4/3}
 #legs{aspect-ratio:3/2}
 #stitched{aspect-ratio:440/381}
+#knees{aspect-ratio:20/17}
+#knee-controls{display:flex;align-items:center;gap:9px;max-width:560px;margin:0 auto}
+#knee-play{width:74px;color:white;background:var(--accent);font-size:13px}
+#knee-seek{flex:1;min-width:30px;margin:0;height:40px}
+#knee-frame{font:12px var(--mono);width:70px;white-space:nowrap}
+#download-knees{display:inline-block}
+#peaks{display:flex;gap:6px;max-width:560px;margin:auto}
+#peaks button{flex:1;border:1px solid #b5d6cd;font-size:13px;min-height:46px;padding:6px 2px}
+#peaks button:not([aria-pressed=true]){background:var(--paper);color:var(--accent)}
+#closeup{margin:15px auto 0;max-width:560px}
+#closeup p{text-align:center;margin:8px 0}
+#closeup .pair{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#closeup svg{width:100%;height:auto;overflow:hidden;stroke-width:2;background:white;border-radius:8px}
+#closeup circle{fill:currentColor;stroke:none}
+#closeup figcaption{text-align:center;font-size:13px;font-weight:600;padding-bottom:5px}
+#closeup figure{margin:0}
 [hidden]{display:none!important}
 @media(max-width:1080px){main{grid-template-columns:198px minmax(0,1fr);gap:18px}.group button{padding-inline:10px}#list button{font-size:13px;padding-inline:6px;grid-template-columns:21px 1fr 14px}}
 @media(max-width:900px){
@@ -193,6 +209,29 @@ footer summary{min-height:48px}
 <video id="arms" muted playsinline controls loop preload="none" aria-label="走行停止の肘の動き 3 案"></video>
 <p>手首が最も高くなる瞬間と踏み出す足を見比べてください。遅れを付けると手首の速度変化の最大値は下がりました。どちらが自然に見えるかは未検証です。<a id="download-arms" download="elbows.mp4">肘の比較 MP4 ↓</a></p>
 </details>
+<details id="swing">
+<summary>膝の急な曲げ伸ばし　補正前後の拡大</summary>
+<p>左は自作 B、右は足が床を離れた間の補正案です。上から正面・側面・斜め。走行、跳躍、立て直しの順に 40 コマずつ、等速 60 fps で再生します。</p>
+<video id="knees" muted playsinline controls loop preload="metadata" aria-label="自作の脚の動き、左が補正前、右が補正後"></video>
+<div id="knee-controls" hidden>
+<button id="knee-play">再生</button>
+<input id="knee-seek" type="range" min="0" max="119" value="0" aria-label="脚部比較のコマ">
+<output id="knee-frame" for="knee-seek">001 / 120</output>
+</div>
+<p>動作を選ぶと、膝の位置の差が最大のコマで止まります。</p>
+<div id="peaks" role="group" aria-label="膝の位置の差が最大のコマ">
+<button disabled>走行</button><button disabled>跳躍</button><button disabled>立て直し</button>
+</div>
+<div id="closeup" hidden>
+<p id="knee-offset" aria-live="polite"></p>
+<div class="pair">
+<figure><figcaption>補正前</figcaption><svg viewBox="-50 -30 100 60" aria-label="補正前の膝の側面"><polyline/><circle r="2.8"/></svg></figure>
+<figure><figcaption>補正後</figcaption><svg viewBox="-50 -30 100 60" aria-label="補正後の膝の側面"><polyline/><circle r="2.8"/></svg></figure>
+</div>
+<p>側面図はどちらも幅 100 mm。補正前の膝を中心に、関節座標から描画しています。</p>
+</div>
+<p>計画と推定の両方で接地を保ち、膝の急な切り返しを抑えた例です。最大角速度はこの 3 例で変わりません。<a id="download-knees" download="swing.mp4">脚の比較 MP4 ↓</a></p>
+</details>
 <details id="tripod">
 <summary>六脚の歩行　振り出しの順序と支持時間</summary>
 <p>自作の簡略機構です。左は交互に 3 脚ずつ動かし、中央と右は脚ごとにタイミングをずらします。足を地面に置く計画は 1 周期のうち左 59%、中央 50%、右 60% です。</p>
@@ -202,7 +241,7 @@ footer summary{min-height:48px}
 </section>
 </main>
 <footer><details><summary>比較方法と出典</summary>
-<p>左から実測の加工映像、A は約 5 Hz のキーポーズ補間、B は接地・関節・タイミングを見直した自作動作です。全視点は上から正面・側面・斜め 45°。各動画で同じ固定カメラと縮尺を使い、等速 30 fps で同期しています。体格や開始姿勢は異なります。頭の短い棒は視線の計測値ではありません。繰り返し再生では終端から先頭に戻ります。</p>
+<p>左から実測の加工映像、A は約 5 Hz のキーポーズ補間、B は接地・関節・タイミングを見直した自作動作です。全視点は上から正面・側面・斜め 45°。各動作内で固定カメラと縮尺をそろえ、等速 30 fps で同期しています。脚の追加比較だけは 60 fps です。体格や開始姿勢は異なります。頭の短い棒は視線の計測値ではありません。繰り返し再生では終端から先頭に戻ります。</p>
 <p>CMU Graphics Lab Motion Capture Database · Bruce Hahne による BVH 変換版。
 <a href="https://github.com/una-dinosauria/cmu-mocap/blob/09a07f54f3bbb58797325f009282d0b2048a2871/READMEFIRST.txt#L169-L183">使用条件</a>。T ポーズを除外し、初期位置・向き・床をそろえて抜粋、棒画に投影しました。</p>
 <p lang="en">The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.</p>
@@ -236,7 +275,7 @@ function heading(){
   el("current").value=index;
   [...el("list").children].forEach((b,i)=>pressed(b,i===index));
   const masked = el("mask").checked;
-  for (const id of ["observations","movie","stamp","metrics","sequence","joins","elbows","tripod"]) {
+  for (const id of ["observations","movie","stamp","metrics","sequence","joins","elbows","swing","tripod"]) {
     el(id).hidden=masked;
   }
   if(masked) extras.forEach(v=>v.pause());
@@ -362,7 +401,7 @@ el("back").onclick=()=>step(-1);
 el("repeat").onclick=()=>{movie.loop=!movie.loop;pressed(el("repeat"),movie.loop)};
 el("rate").onchange=e=>movie.playbackRate=Number(e.target.value);
 el("seek").oninput=e=>seek(Number(e.target.value));
-const extras = [el("sample"),el("arms"),el("legs"),el("stitched")];
+const extras = [el("sample"),el("arms"),el("legs"),el("stitched"),el("knees")];
 movie.onplay=()=>{extras.forEach(v=>v.pause());playback();pump()};
 function comparison(id, video) {
   const section=el(id);
@@ -392,6 +431,63 @@ comparison("sequence",el("sample"));
 comparison("elbows",el("arms"));
 comparison("tripod",el("legs"));
 comparison("joins",el("stitched"));
+const knees=el("knees");
+comparison("swing",knees);
+const cases=studies.filter(item=>item.swing);
+const peaks=[...el("peaks").children];
+function kneeDetail(index) {
+  peaks.forEach((b,i)=>pressed(b,i===index));
+  el("closeup").hidden=index<0;
+  if(index<0)return;
+  const item=cases[index],d=item.swing,left=d.joint==="LeftLeg";
+  el("knee-offset").textContent=(left?"左":"右")+"膝の位置差　"+d.offset_mm.toFixed(2)+" mm（3次元）";
+  el("closeup").querySelectorAll("svg").forEach((svg,i)=>{
+    const points=d.side_mm[i],circle=svg.querySelector("circle");
+    svg.style.color=left?"#008377":"#485a78";
+    svg.querySelector("polyline").setAttribute("points",points.map(p=>p.join(",")).join(" "));
+    circle.setAttribute("cx",points[1][0]);
+    circle.setAttribute("cy",points[1][1]);
+  });
+}
+peaks.forEach((button,i)=>button.onclick=()=>{
+  knees.pause();
+  knees.currentTime=cases[i].swing.frame/60;
+  kneeDetail(i);
+});
+let kneeRaf;
+function kneeTime(){
+  cancelAnimationFrame(kneeRaf);
+  const n=Math.min(119,Math.floor(knees.currentTime*60+.0001));
+  el("knee-seek").value=n;
+  el("knee-frame").textContent=String(n+1).padStart(3,"0")+" / 120";
+  if(!knees.paused)kneeRaf=requestAnimationFrame(kneeTime);
+}
+function kneePause(){
+  el("knee-play").textContent="再生";
+  kneeTime();
+  const n=Number(el("knee-seek").value);
+  kneeDetail(knees.paused?cases.findIndex(c=>c.swing.frame===n):-1);
+}
+knees.onloadedmetadata=()=>{
+  knees.controls=false;
+  el("knee-controls").hidden=false;
+  peaks.forEach(b=>b.disabled=false);
+};
+el("knee-play").onclick=()=>{
+  if(!knees.paused){knees.pause();return}
+  knees.play().catch(e=>{if(e.name!=="AbortError")knees.controls=true});
+};
+el("knee-seek").oninput=e=>{
+  knees.pause();
+  knees.currentTime=Number(e.target.value)/60;
+};
+knees.addEventListener("play",()=>{
+  el("knee-play").textContent="一時停止";
+  kneeDetail(-1);
+  kneeTime();
+});
+knees.onpause=kneePause;
+knees.onseeked=()=>{if(knees.paused)kneePause()};
 movie.onpause=()=>{playback();drawTime()};
 movie.onseeked=drawTime;
 movie.onerror=()=>el("error").hidden=false;

@@ -67,9 +67,11 @@ motion-forge report assets/jump_land.bvh --study jump_land -o .local/landing.jso
 
 入力が持つ接地指定を使った通常の評価と、左右の足先から再推定する study を別々に保持する。上の BVH で通常の滑りは不明。同じ規則で推定した着地後の沈みは約 9.8 cm。同系 8 試行の範囲は 4.2〜11.2 cm。範囲外や内側というだけで自然さの優劣は決められない。[前提と制限](research/README.md#編集結果と実測範囲の照合) も確認する。
 
-### 歩幅を変え、補正を選ぶ
+### 遊脚と接地を調整する
 
 ```sh
+motion-forge generate run_brake -o .local/run.json
+motion-forge swing .local/run.json --mannequin --audit .local/swing.json -o .local/smoothed.json
 motion-forge edit .local/walk.json --stride 0.85 -o .local/short.json
 motion-forge refine .local/short.json --mannequin --audit .local/decision.json -o .local/fixed.json
 motion-forge render .local/short.json .local/fixed.json --human --view all -o .local/repair.mp4
@@ -77,6 +79,8 @@ motion-forge edit .local/walk.json --crop 0 145 --speed 0.9 --ramp-in 0.2 --ramp
 motion-forge generate weary --tuning '{"weary_swing":6}' -o .local/quiet.json
 motion-forge report assets/walk_stop.bvh --human --markers LeftToeBase RightToeBase --contact-events -o .local/estimated.json
 ```
+
+`swing` は接地指定のある JSON で、遊脚中の膝などの急変を抑える 8 案を比較する。採用時は status が smoothed になり、最大変位の関節と時刻を監査記録から調べられる。[3 例の脚部拡大](viewer/media/swing.mp4) と [36 条件での採否](research/SWING.md) を参照。単体 HTML では補正前後を幅 100 mm の側面図で拡大できる。
 
 `--stride` はルート水平移動の倍率。接地を保つには再検査が必要。`refine` は最大 6 候補を同じ接地指定で比べ、急な回転、速度変化、変更幅などが許容範囲を超えると元の動作を残す。JSON の status と rejected を読む。[判定規則と限界](research/README.md#自動補正を再現する) を参照。元のマスクがない場合の推定には `--estimate-missing` が必要。
 

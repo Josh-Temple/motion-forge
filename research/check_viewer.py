@@ -132,17 +132,35 @@ def inspect(page, width, data):
     assert page.locator("#download-arms").get_attribute("download") == "elbows.mp4"
     assert page.locator("#download-arms").get_attribute("href")
     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    page.click("#swing summary")
+    page.wait_for_function("!peaks[0].disabled")
+    assert page.locator("#download-knees").get_attribute("download") == "swing.mp4"
+    assert page.get_attribute("#download-knees", "href")
+    assert page.evaluate("[knees.videoWidth,knees.videoHeight,knees.duration]") == [1200, 1020, 2]
+    for i, mm in enumerate(("3.59", "7.59", "10.79")):
+        page.locator("#peaks button").nth(i).click()
+        page.wait_for_function("knees.paused && !knees.seeking && knees.readyState>=2")
+        assert abs(page.evaluate("knees.currentTime*60") - (20 + i * 40)) < 0.001
+        assert mm in page.locator("#knee-offset").inner_text()
+        assert page.is_visible("#closeup")
+        assert page.locator("#closeup svg").first.locator("circle").get_attribute("cx") == "0"
+        assert page.locator("#closeup svg").last.locator("circle").get_attribute("cx") != "0"
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    page.locator("#knee-seek").press("ArrowLeft")
+    page.wait_for_function("!knees.seeking && el('closeup').hidden && knees.currentTime*60<99.01")
+    page.click("#knee-play")
+    page.wait_for_function("!knees.paused && el('arms').paused")
     page.click("#tripod summary")
     page.wait_for_function("el('legs').hasAttribute('src')")
     page.evaluate("el('legs').play()")
-    page.wait_for_function("el('legs').currentTime>0.05 && el('arms').paused")
+    page.wait_for_function("el('legs').currentTime>0.05 && knees.paused")
     assert abs(page.evaluate("el('legs').duration") - 72 / 30) < 0.001
     assert page.evaluate("[el('legs').videoWidth, el('legs').videoHeight]") == [1200, 800]
     assert page.locator("#download-legs").get_attribute("href")
     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
     page.check("#mask")
     page.wait_for_function("el('legs').paused")
-    for hidden in ("#metrics", "#stamp", "#elbows", "#sequence", "#tripod", "#joins"):
+    for hidden in ("#metrics", "#stamp", "#elbows", "#sequence", "#tripod", "#joins", "#swing"):
         assert page.is_hidden(hidden)
 
 
