@@ -51,3 +51,15 @@ Chromium は H.264 対応版。テスト中だけ 127.0.0.1 の一時ポート�
 
 - [alignment.csv](../reports/alignment.csv) は上記と同じ 25 条件で、後半クリップの先頭を最大 0.8 秒短縮できる場合の候補を選び、stabilize 後の実際の検査値を記録した。コストは重なりの中点で水平位置をそろえ、世界位置の二乗距離平均＋0.1² × 世界速度の二乗距離平均＋0.08² × 共通支持マスク不一致率の平方根。単位 m。0.1 秒、0.08 m は探索時の仮重み。共通のマスクがない場合は第 3 項を省き、contact_mismatch は null。片側の余白まで含めた速度の急変や、動作の意味を最適化するものではない。
 - `python examples/carry_sequence.py --video --output .local/sequence > reports/sequence.json` で自作合成例を再生成。BVH は assets/、MP4 は viewer/media/ にコピーしてから映像・Blender の全数検査を行う。単体 HTML にはこの動画も含む。合成例の比較は 2 列。実測 10 例の 3 列比較とは分ける。
+
+## 追試と視認評価
+
+```sh
+python -m research.calibration
+python -m research.blind .local/paired
+python -m research.blind .local/final --final
+```
+
+[第 2 修正](../reports/iteration2.csv) の設定から 1 因子ずつ変えた [30 条件](../reports/calibration.csv)。paired_candidate は前版と上下を伏せて比較した案、selected は結果を検討した後の採用値。単位や設定は [生成器](../src/motion_forge/authoring.py) の Tuning を参照。estimated_landing_drop は実測と同じ検出器で最長無支持区間後の沈み込みを調べた値。跳躍以外では離着地の物理的な意味を仮定しない。hand_leg_min は同側の手首・手先から大腿・下腿の軸への最短距離。腕振りの指標は diagnostics と同じ。調整用に見た系列を外部検証データとして扱わない。
+
+blind はラベルを含まない 12 時点×3 視点の画像列を作る。上の第 1 コマンドで計測後、第 2 コマンドで候補と前版、第 3 コマンドで公開 A/B と同一入力の対照を再現する。採点者はスクリプト・ファイルの対応や結果表を見る前に画像番号ごとに所見を記入する。

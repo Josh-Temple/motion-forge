@@ -87,3 +87,34 @@ def test_seated_hand_tips_clear_thigh_axes():
     for side in ("Left", "Right"):
         tip, hip, knee = (p[:, c.rig.index(side + k)] for k in ("Hand__end", "UpLeg", "Leg"))
         assert point_segment_distance(tip, hip, knee).min() > 0.06
+
+
+def test_tuning_replay_and_scope():
+    from motion_forge.authoring import Tuning
+    from research.calibration import PREVIOUS
+
+    for name in ("walk_stop", "weary", "jump_land", "run_brake", "notice_turn", "stumble"):
+        current = generate(name)
+        before = generate(name, tuning=PREVIOUS)
+        replay = generate(name, tuning=Tuning(**current.meta["tuning"]))
+        assert_allclose(current.fk()[0], replay.fk()[0])
+        assert not np.allclose(current.local, before.local)
+        for marker in current.contacts:
+            assert np.array_equal(current.contacts[marker], before.contacts[marker])
+    with pytest.raises(ValueError):
+        generate("weary", stage="block", tuning=PREVIOUS)
+    with pytest.raises(ValueError):
+        Tuning(landing_depth=0.0)
+
+
+def test_changed_turn_still_leads_from_head():
+    from motion_forge.rotation import rotate
+
+    c = generate("notice_turn")
+    q = c.fk()[1]
+
+    def crossing(joint):
+        forward = rotate(q[:, c.rig.index(joint)], [0, 0, 1])
+        return np.flatnonzero(np.rad2deg(np.arctan2(forward[:, 0], forward[:, 2])) > 10)[0]
+
+    assert crossing("Head") < crossing("Chest") < crossing("Hips")

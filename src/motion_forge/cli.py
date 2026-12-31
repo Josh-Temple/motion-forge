@@ -5,7 +5,7 @@ import json
 from dataclasses import replace
 from pathlib import Path
 
-from .authoring import ACTIONS, generate
+from .authoring import ACTIONS, Tuning, generate
 from .catalog import search
 from .kinematics import Limb, aim, plant, solve_two_bone
 from .metrics import human_features, infer_contacts, quality, seam, transition
@@ -107,11 +107,14 @@ def _run(args):
         return _output(result)
     if op == "generate":
         if args.action in DEMOS:
+            if args.tuning:
+                raise ValueError("tuning applies to the mannequin only")
             if args.stage != "final":
                 raise ValueError("multiped demos have only a final stage")
             c = example(DEMOS[args.action][0], fps=args.fps)
         else:
-            c = generate(args.action, fps=args.fps, stage=args.stage)
+            tuning = Tuning(**json.loads(args.tuning)) if args.tuning else None
+            c = generate(args.action, fps=args.fps, stage=args.stage, tuning=tuning)
     elif op in ("join", "render", "match"):
         clips = [_source(args, path) for path in args.inputs]
         if op == "render":
@@ -225,6 +228,9 @@ def parser():
             s.add_argument("action", choices=list(ACTIONS) + list(DEMOS))
             s.add_argument("--stage", choices=["block", "pin", "final"], default="final")
             s.add_argument("--fps", type=float, default=60.0)
+            s.add_argument(
+                "--tuning", metavar="JSON", help="mannequin style overrides as a JSON object"
+            )
         else:
             if name in ("render", "join", "match"):
                 s.add_argument("inputs", nargs=2 if name == "match" else "+")

@@ -43,7 +43,12 @@ def test_pickup_carry_and_stop():
     base, final, report = build()
     assert len(base) == len(final) == 513
     assert len(final.sources) == 3
-    assert report["baseline"]["max_grip_error_m"] > 0.4
+    # The unrestrained arm swing varies with the walking style. Test the
+    # effect of maintaining the grip rather than the size of that swing.
+    assert (
+        report["baseline"]["max_grip_error_m"]
+        > 10 * report["before_final_grip"]["max_grip_error_m"]
+    )
     assert 0.005 < report["before_final_grip"]["max_grip_error_m"] < 0.01
     checked = report["final"]
     assert checked["max_grip_error_m"] < 1e-7

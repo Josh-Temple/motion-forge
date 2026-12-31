@@ -4,7 +4,7 @@ Time is seconds. Degrees and anatomical left (+X) are convenient for authors.
 No file or dataset is consulted by this module.
 """
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 
 import numpy as np
 from scipy.interpolate import CubicHermiteSpline, PchipInterpolator
@@ -96,6 +96,29 @@ def pulse(t, centre, width):
     return np.exp(-0.5 * ((t - centre) / width) ** 2)
 
 
+@dataclass(frozen=True)
+class Tuning:
+    """Style controls for the final mannequin score only. Degrees, metres, seconds."""
+
+    walk_swing: float = 14
+    weary_swing: float = 10
+    run_lift: float = 0.48
+    turn_delay: float = 0.12
+    landing_depth: float = 0.17
+    trip_pitch: float = 60
+
+    def __post_init__(self):
+        if not (
+            0 <= self.walk_swing <= 40
+            and 0 <= self.weary_swing <= 40
+            and 0.3 <= self.run_lift <= 1.0
+            and 0 <= self.turn_delay <= 0.26
+            and 0.13 <= self.landing_depth <= 0.26
+            and 38 <= self.trip_pitch <= 83
+        ):
+            raise ValueError("style control outside mannequin design range")
+
+
 @dataclass
 class Foot:
     position: np.ndarray
@@ -107,7 +130,8 @@ class Foot:
 class Score:
     """Sparse step plan plus overlapping whole-body layers."""
 
-    def __init__(self, action, t, detailed):
+    def __init__(self, action, t, detailed, tuning):
+        self.tuning = tuning
         self.action = action
         self.t = t
         self.detailed = detailed
@@ -134,7 +158,7 @@ class Score:
             arc = np.sin(np.pi * phase) ** 2
             if self.detailed and self.action == "run_brake" and h > 0.14:
                 # Fold the heel early, then extend the shank ahead for braking.
-                arc = 0.63 * np.sin(np.pi * phase**0.87) ** 2
+                arc = self.tuning.run_lift * np.sin(np.pi * phase**0.87) ** 2
                 w = smooth((phase - 0.03) / 0.97)
             if self.detailed and self.action in ("weary", "carry", "walk_stop"):
                 # Let the toes clear before most of the travel.
@@ -312,12 +336,20 @@ class Score:
                         self.x + sign * 0.193, self.y + 0.072 + dy, self.z + 0.402
                     )
             elif tired:
-                drive = (follow * 14 + 1.5 * np.sin(t * 4.7)) if self.detailed else phase * 7
+                drive = (
+                    (follow * self.tuning.weary_swing + 1.5 * np.sin(t * 4.7))
+                    if self.detailed
+                    else phase * 7
+                )
                 self.arm[sign] = (-5 + sign * drive, 6, 11 + sign * 2 * phase)
             else:
                 drive = phase * 25
                 if self.detailed:
-                    drive = follow * 18 + 6 * pulse(t, 2.37, 0.112) - 3 * pulse(t, 2.61, 0.10)
+                    drive = (
+                        follow * self.tuning.walk_swing
+                        + 6 * pulse(t, 2.37, 0.112)
+                        - 3 * pulse(t, 2.61, 0.10)
+                    )
                 self.arm[sign] = (-9 + sign * drive, 7, 18 + 6 * sign * phase)
 
     def stationary(self):
@@ -430,10 +462,24 @@ class Score:
         start, end = 1.37, 1.83
         v = 9.81 * (end - start) / 2
         apex_base = 1.054 if self.detailed else 1.08
+        depth = self.tuning.landing_depth if self.detailed else 0.25
+        # Keep the ratio of compression distance to braking time near constant.
+        bottom = end + 0.205 * depth / 0.224 if self.detailed else 2.035
         # Match position and velocity across toe-off and landing.
         self.y = CubicHermiteSpline(
-            [0, 0.63, 0.85, 1.14, start, end, 2.035, 2.55, 2.77, 3.0],
-            [1.032, 1.032, 1.038, 0.81, apex_base, apex_base, 0.83, 1.035, 1.024, 1.03],
+            [0, 0.63, 0.85, 1.14, start, end, bottom, 2.55, 2.77, 3.0],
+            [
+                1.032,
+                1.032,
+                1.038,
+                0.81,
+                apex_base,
+                apex_base,
+                apex_base - depth,
+                1.035,
+                1.024,
+                1.03,
+            ],
             [0, 0, 0, 0, v, -v, 0, 0, 0, 0],
         )(t)
         self.pitch = curve(
@@ -511,7 +557,15 @@ class Score:
             )
             self.twist = chest - self.yaw
             self.head_yaw = (
-                curve(t, (0, 0), (0.23, -5), (0.54, 72), (0.91, 128), (1.28, 118), (1.8, 115))
+                curve(
+                    t,
+                    (0, 0),
+                    (0.23 + self.tuning.turn_delay, -5),
+                    (0.54 + self.tuning.turn_delay, 72),
+                    (0.91 + self.tuning.turn_delay, 128),
+                    (1.28, 118),
+                    (1.8, 115),
+                )
                 - chest
             )
             self.nod = curve(t, (0, 11), (0.27, 8), (0.53, -6), (1.06, 0), (1.8, -3))
@@ -636,7 +690,14 @@ class Score:
             (2.1, 0.02),
         )
         self.pitch = curve(
-            t, (0, 5), (0.772, 7), (0.953, 32), (1.16, 53), (1.392, 32), (1.707, -9), (2.1, 6)
+            t,
+            (0, 5),
+            (0.772, 7),
+            (0.953, 32),
+            (1.16, self.tuning.trip_pitch if self.detailed else 53),
+            (1.392, 32),
+            (1.707, -9),
+            (2.1, 6),
         )
         if self.detailed:
             self.roll = curve(t, (0, 1), (0.846, 0), (1.04, -13), (1.43, 15), (1.83, -4), (2.1, 1))
@@ -780,13 +841,16 @@ class Score:
         c.translations[:, 0, 1] = y
 
 
-def generate(action, *, fps=60.0, stage="final"):
+def generate(action, *, fps=60.0, stage="final", tuning=None):
     """Generate independent key poses, contact-resolved or layered motion."""
     if action not in ACTIONS or stage not in ("block", "pin", "final") or not 1 <= fps <= 480:
         raise ValueError("unknown action, stage or unsupported generation fps (1..480)")
     duration = ACTIONS[action][0]
     t = np.arange(round(fps * duration) + 1) / fps
-    c = Score(action, t, stage == "final").pose(fps)
+    if tuning is not None and (stage != "final" or not isinstance(tuning, Tuning)):
+        raise ValueError("a Tuning object is valid only for the final stage")
+    tuning = tuning or Tuning()
+    c = Score(action, t, stage == "final", tuning).pose(fps)
     if stage == "block":
         # Conventional blocking: sample sparse local poses, interpolate without IK.
         keys = np.unique(np.r_[np.arange(0, len(c), max(1, round(fps / 5))), len(c) - 1])
@@ -798,6 +862,7 @@ def generate(action, *, fps=60.0, stage="final"):
         "action": action,
         "stage": stage,
         "contacts": "planned ToeBase support",
+        "tuning": asdict(tuning) if stage == "final" else {},
         "history": ["generated from authored score"],
     }
     return c

@@ -127,3 +127,11 @@ def test_robot_handoff():
     assert quality(fixed)["slide_mean_m_s"] < quality(raw)["slide_mean_m_s"] * 0.1
     assert quality(fixed)["penetration_max_m"] < 0.0002
     assert np.array_equal(raw.rig.offsets, fixed.rig.offsets)
+
+
+def test_tuning_cli(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    main(["generate", "weary", "--tuning", '{"weary_swing":12}', "-o", "weary.json"])
+    assert load("weary.json").meta["tuning"]["weary_swing"] == 12
+    with pytest.raises(SystemExit):
+        main(["generate", "weary", "--tuning", '{"weary_swing":66}', "-o", "bad.json"])
