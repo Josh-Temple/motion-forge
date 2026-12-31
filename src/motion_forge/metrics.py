@@ -130,12 +130,68 @@ def seam(clip, index):
     }
 
 
+def transition(clip, start, stop, *, margin=0.1, floor=0.0):
+    """Diagnostics across a whole overlap including neighbouring samples.
+
+    The velocity change is the norm of adjacent world velocity differences.
+    Inspect on a common timebase. Peaks include all joints, including end sites.
+    """
+    if not 0 <= start < stop <= len(clip) or not 0 <= margin < np.inf:
+        raise ValueError("expected a half-open overlap and nonnegative finite margin")
+    radius = round(margin * clip.fps)
+    lo, hi = max(0, start - radius), min(len(clip), stop + radius)
+    section = clip.crop(lo, hi)
+    xyz = section.fk()[0]
+    steps = norm(np.diff(xyz, axis=0))
+    jumps = norm(np.diff(xyz, axis=0, n=2)) * section.fps
+    peak = np.unravel_index(np.argmax(jumps), jumps.shape) if jumps.size else None
+    metrics = quality(section, floor=floor)
+    return dict(
+        start=start,
+        stop=stop,
+        first=lo,
+        last=hi - 1,
+        joint_step_max_m=_stat(np.max, steps),
+        velocity_change_max_m_s=_stat(np.max, jumps),
+        velocity_change_joint=clip.rig.names[peak[1]] if peak else None,
+        velocity_change_frame=lo + int(peak[0]) + 1 if peak else None,
+        **{
+            k: metrics[k]
+            for k in (
+                "angle_step_max_deg",
+                "root_accel_peak_m_s2",
+                "support_pairs",
+                "slide_mean_m_s",
+                "float_max_m",
+                "penetration_max_m",
+            )
+        },
+    )
+
+
 def flexion(pos, a, b, c):
     """Angle between consecutive links, 0 for straight. Undefined for zero length."""
     u, v = pos[:, b] - pos[:, a], pos[:, c] - pos[:, b]
     if np.any(norm(u) * norm(v) < 1e-10):
         raise ValueError("flexion requires nonzero bones")
     return np.rad2deg(np.arctan2(norm(np.cross(u, v)), (u * v).sum(-1)))
+
+
+def body_steps(rig, world):
+    """Joint IDs and frame steps of the 17 human landmarks, degrees in world space."""
+    r = rig
+    tracked = [
+        r.index(k)
+        for k in ["Hips", "Neck", "Head"]
+        + [
+            side + joint
+            for side in ("Left", "Right")
+            for joint in ("Arm", "ForeArm", "Hand", "UpLeg", "Leg", "Foot", "ToeBase")
+        ]
+    ]
+    q = world[:, tracked]
+    movement = np.rad2deg(angle(mul(inv(q[:-1]), q[1:])))
+    return tracked, movement
 
 
 def human_features(clip, floor=0.0):
@@ -148,17 +204,7 @@ def human_features(clip, floor=0.0):
     def point(name):
         return pos[:, r.index(name)]
 
-    tracked = [
-        r.index(k)
-        for k in ["Hips", "Neck", "Head"]
-        + [
-            side + joint
-            for side in ("Left", "Right")
-            for joint in ("Arm", "ForeArm", "Hand", "UpLeg", "Leg", "Foot", "ToeBase")
-        ]
-    ]
-    q = world[:, tracked]
-    movement = np.rad2deg(angle(mul(inv(q[:-1]), q[1:])))
+    _, movement = body_steps(r, world)
     knees = np.concatenate(
         [
             flexion(pos, *[r.index(side + k) for k in ("UpLeg", "Leg", "Foot")])

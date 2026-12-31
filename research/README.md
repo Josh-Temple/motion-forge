@@ -18,3 +18,31 @@ python -m research.check_style --fetch
 - 膝は伸展 0° の幾何角、体幹傾斜は Hips→Neck と鉛直のなす角。頭はローカル +Z、肩は肩線法線の水平投影。方位ピークは展開・平滑化後の最大変化速度時刻で、鉛直付近では不安定。root_start/end は両端 0.25 秒の水平平均速さ、root_recovery は末尾 0.25 秒の平均高と窓全体最低高との差。手首間隔や傾斜だけで荷重、力、筋活動、意図を判定しない。
 
 The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
+
+## 補正と合成の比較
+
+```sh
+python -m research.diagnostics
+python -m research.benchmark --assets
+python -m research.edits
+python -m research.compare
+python -m research.check_video
+python -m research.viewer
+python -m research.check_blender
+```
+
+- diagnostics は CMU 全 73 件を使う。compare と check_video は代表 10 件を使う。これら 3 コマンドでは上記と同じ `--cache` 指定が可能。他のコマンドは実測原本不要。compare は H.264 エンコード可能な FFmpeg、check_video は ffprobe も必要。Blender の条件は [連携例](../docs/INTEGRATION.md)。
+- [diagnostics.csv](../reports/diagnostics.csv) は 73 件と自作 A/B の主要 17 関節で、角速度の 99 パーセンタイル、最大の関節と時刻、両手・足指 4 関節を外した最大値を併記。wrist_forward_sd は肩から手首までのベクトルをルート局所に戻した Z 成分について、標準偏差の左右平均。root_x_range は初期正面に対する横方向幅、root_path_per_s は水平経路長 / 秒。接地高さ 20 / 35 / 50 mm だけを変え、支持ペア数・平均滑り・無支持候補を比較。extra / missed は左右別のマスクの計画外支持・見逃し標本数の合計。実測の正解は不明。
+- [edits.csv](../reports/edits.csv) は 10 種の A と、ルート X または Z の幅が 0.6 m 以上の B に 0.85 / 1.15 倍の歩幅変更を施した 12 例。各入力に対し原状態、左右個別の plant、両脚同時の stabilize を **同じ支持マスク** で検査。汎用の固定手法の差を観察し、制作段階の比較と分ける。
+- [transitions.csv](../reports/transitions.csv) は 5 組を 60 Hz で 2 / 9 / 18 / 30 / 45 標本重ねた 25 例、各 3 手法。両端を含む長さ n の補間にかかる時間は (n−1)/60 秒。重なり [start, stop) と前後 0.1 秒の範囲で最大位置差・回転差・速度変化・接地残差を算出。速度変化は各点の隣接区間の世界速度ベクトルの差のノルム。単位 m/s、標本間隔に依存。whole_ は範囲外を含む全体の最大値。sole は左右の ToeBase、同末端、Heel 6 点。plant は全編、stabilize は接続とそこにかかる支持区間および周辺を補正。両者は作用する範囲も異なる。2 標本はほぼ直結の負例。
+- prototype と iteration1 は作業途中の記録で、再生には [作業記録](../docs/LOG.md) の該当時点のコードが必要。既定のスクリプトは過去の数値を更新しない。
+
+## スマホ表示の再検査
+
+```sh
+python -m pip install -e '.[viewer-test]'
+python -m research.check_viewer --chromium /usr/bin/chromium
+python -m research.viewer --portable ../motion-forge.html
+```
+
+Chromium は H.264 対応版。テスト中だけ 127.0.0.1 の一時ポートで viewer を配信し、ディレクトリ版と埋め込み版の両方で再生と操作を確認する。単体 HTML の出力先はリポジトリ外を指定。端末のプレビューアがスクリプトを無効化する場合は、動画単体または通常のブラウザで確認する。

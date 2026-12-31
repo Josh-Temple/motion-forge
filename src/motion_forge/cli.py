@@ -8,11 +8,12 @@ from pathlib import Path
 from .authoring import ACTIONS, generate
 from .catalog import search
 from .kinematics import Limb, aim, plant, solve_two_bone
-from .metrics import human_features, infer_contacts, quality, seam
+from .metrics import human_features, infer_contacts, quality, seam, transition
 from .model import load, load_rig, save
 from .multiped import example
 from .render import VIEWS, timed_board, video
 from .rigging import mirror, normalize, retarget
+from .support import Support, stabilize
 from .timeline import join, loop, retime, stride
 
 Z_UP = [[1, 0, 0], [0, 0, 1], [0, -1, 0]]
@@ -29,6 +30,27 @@ def _output(obj, path=None):
         Path(path).write_text(text + "\n", encoding="utf-8")
     else:
         print(text)
+
+
+def _supports(args):
+    specs = []
+    for names in args.stabilize or []:
+        if len(names) < 4:
+            raise ValueError("--stabilize needs BASE MID TIP MARKER [SOLE ...]")
+        specs.append(Support(Limb(*names[:3]), names[3], tuple(names[4:])))
+    return specs
+
+
+def _masks(c, specs, floor):
+    missing = [s.marker for s in specs if s.marker not in c.contacts]
+    if missing:
+        estimate = infer_contacts(c, missing, floor)
+        c = c.edited(
+            f"estimated floor contact {missing}",
+            contacts={**c.contacts, **estimate.contacts},
+            meta={**estimate.meta, "contacts": f"estimated {missing}, retained supplied masks"},
+        )
+    return c
 
 
 def _edits(c, args):
@@ -64,6 +86,9 @@ def _edits(c, args):
             mask = infer_contacts(c, [marker], args.floor)
             c = replace(c, contacts={**c.contacts, **mask.contacts}, meta=mask.meta)
         c = plant(c, Limb(root, middle, tip), marker=marker, floor=args.floor)
+    specs = _supports(args)
+    if specs:
+        c = stabilize(_masks(c, specs, args.floor), specs, floor=args.floor)
     return c
 
 
@@ -95,9 +120,15 @@ def _run(args):
             return video(board, args.output)
         if len(clips) < 2:
             raise ValueError("join takes at least two inputs")
-        c = clips[0]
+        specs = _supports(args)
+        c = _masks(clips[0], specs, args.floor)
         for other in clips[1:]:
+            end = len(c)
+            other = _masks(other, specs, args.floor)
             c = join(c, other, args.overlap, yaw=args.yaw)
+            if specs:
+                start = end - round(args.overlap * c.fps)
+                c = stabilize(c, specs, floor=args.floor, window=(start, end))
     else:
         if op == "inspect" and args.rig_only:
             rig = load_rig(args.input, scale=args.scale, basis=Z_UP if args.z_up else None)
@@ -127,6 +158,10 @@ def _run(args):
                 metrics.update(human_features(c, args.floor))
             if args.seam:
                 metrics["seams"] = {i: seam(c, i) for i in args.seam}
+            if args.transition:
+                metrics["transitions"] = [
+                    transition(c, start, stop, floor=args.floor) for start, stop in args.transition
+                ]
             metrics["sources"] = c.sources
             metrics["contact_method"] = c.meta.get(
                 "contacts", "provided" if c.contacts else "unknown"
@@ -211,7 +246,16 @@ def parser():
             s.add_argument(
                 "--plant", nargs=4, action="append", metavar=("BASE", "MID", "TIP", "MARKER")
             )
-        if name in ("edit", "generate", "report"):
+        if name in ("edit", "generate", "join"):
+            s.add_argument(
+                "--stabilize",
+                nargs="+",
+                action="append",
+                metavar="JOINT",
+                help="BASE MID TIP MARKER [SOLE ...], repeat for each leg. "
+                "Solve all legs with root height adjustment, infer missing masks.",
+            )
+        if name in ("edit", "generate", "report", "join"):
             s.add_argument("--floor", type=float, default=0.0)
         if name == "inspect":
             s.add_argument("--rig-only", action="store_true", help="read/write a standalone rig")
@@ -233,6 +277,14 @@ def parser():
                 "--markers", nargs="+", help="replace contacts with inferred marker masks"
             )
             s.add_argument("--seam", type=int, nargs="+", help="first sample index after each seam")
+            s.add_argument(
+                "--transition",
+                action="append",
+                type=int,
+                nargs=2,
+                metavar=("START", "STOP"),
+                help="half-open overlap indices with 0.1 s margin on each side",
+            )
         if name == "render":
             s.add_argument("--view", choices=["all", *VIEWS], default="all")
             s.add_argument("--fps", type=int, default=30)

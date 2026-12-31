@@ -42,3 +42,18 @@ def test_packaged_video_and_motion_match_reports():
         original = generate(name)
         ids = [motion.rig.index(k) for k in original.rig.names]
         np.testing.assert_allclose(original.fk()[0], motion.fk()[0][:, ids], rtol=0, atol=1e-8)
+
+
+def test_contact_sensitivity_and_joint_peaks_are_traceable():
+    measured = {(r["action"], r["take"], r["role"]): r for r in read("measured")}
+    authored = {(r["action"], "", r["stage"]): r for r in read("authored") if r["stage"] != "pin"}
+    inputs = {**measured, **authored}
+    checks = read("diagnostics")
+    assert len(checks) == len(inputs)
+    for row in checks:
+        source = inputs.pop((row["action"], row["take"], row["role"]))
+        assert row["peak_body_deg_s"] == source["body_world_peak_deg_s"]
+        assert row["slide_35_m_s"] == source.get("inferred_slide_m_s", source["slide_mean_m_s"])
+        assert 0 < int(row["peak_body_frame"]) < int(source["frames"])
+        assert bool(row["extra_35"]) == (row["role"] in ("block", "final"))
+    assert not inputs
