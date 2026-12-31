@@ -13,6 +13,7 @@ from motion_forge.catalog import search
 from motion_forge.render import timed_board
 
 from .corpus import CACHE, measured, write_rows
+from .elbows import comparison as elbow_comparison
 
 
 def verify(row, cache, media):
@@ -96,5 +97,6 @@ if __name__ == "__main__":
             "sequence", "", Path("viewer/media"), comparison(base, connected), base.duration
         )
     )
+    rows.append(verify_board("elbows", "", Path("viewer/media"), elbow_comparison(), 2.2))
     write_rows(Path("reports/video.csv"), rows)
     print(sum(r["frames"] for r in rows), "decoded frames")

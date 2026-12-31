@@ -103,6 +103,8 @@ class Tuning:
     walk_swing: float = 14
     weary_swing: float = 10
     run_lift: float = 0.48
+    run_elbow_delta: float = 0
+    run_elbow_lag: float = 0
     turn_delay: float = 0.12
     landing_depth: float = 0.17
     trip_pitch: float = 60
@@ -112,6 +114,8 @@ class Tuning:
             0 <= self.walk_swing <= 40
             and 0 <= self.weary_swing <= 40
             and 0.3 <= self.run_lift <= 1.0
+            and 0 <= self.run_elbow_delta <= 45
+            and 0 <= self.run_elbow_lag <= 0.14
             and 0 <= self.turn_delay <= 0.26
             and 0.13 <= self.landing_depth <= 0.26
             and 38 <= self.trip_pitch <= 83
@@ -318,10 +322,15 @@ class Score:
                 if self.detailed:
                     fast = 1 - smooth((t - 0.68) / 1.34)
                     drive = 34 * follow + 9 * np.cos(9.2 * t - 2.7) * pulse(t, 1.58, 0.34)
+                elbow = 17 + 62 * fast
+                if self.detailed and self.tuning.run_elbow_delta:
+                    # Experimental phase-relative bend, fading back to the common stop pose.
+                    bend_phase = np.interp(t - self.tuning.run_elbow_lag, t, follow)
+                    elbow += self.tuning.run_elbow_delta * fast * (0.25 + 0.75 * sign * bend_phase)
                 self.arm[sign] = (
                     -10 - 22 * fast + sign * drive,
                     9 + 3 * fast,
-                    17 + 62 * fast,
+                    elbow,
                 )
             elif carry:
                 self.arm[sign] = (-7, 12, 91)

@@ -9,7 +9,7 @@ from pathlib import Path
 from .authoring import ACTIONS, SUPPORTS, Tuning, generate
 from .catalog import search
 from .kinematics import Limb, aim, plant, solve_two_bone
-from .metrics import human_features, infer_contacts, quality, seam, transition
+from .metrics import braking, human_features, infer_contacts, quality, seam, transition
 from .model import load, load_rig, save
 from .multiped import example
 from .refine import refine
@@ -201,6 +201,8 @@ def _run(args):
             metrics = quality(c, floor=args.floor)
             if args.human:
                 metrics.update(human_features(c, args.floor))
+            if args.braking:
+                metrics["braking"] = braking(c)
             if args.seam:
                 metrics["seams"] = {i: seam(c, i) for i in args.seam}
             if args.transition:
@@ -368,6 +370,11 @@ def parser():
         if name in ("report", "render"):
             s.add_argument("--human", action="store_true", help="requires the study's joint naming")
         if name == "report":
+            s.add_argument(
+                "--braking",
+                action="store_true",
+                help="human running and deceleration cues, not force measurements",
+            )
             s.add_argument(
                 "--markers", nargs="+", help="replace contacts with inferred marker masks"
             )

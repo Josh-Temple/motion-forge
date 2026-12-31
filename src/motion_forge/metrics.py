@@ -268,3 +268,78 @@ def point_segment_distance(point, a, b):
         1e-20, (ab * ab).sum(-1, keepdims=True)
     )
     return norm(point - a - np.clip(param, 0, 1) * ab)
+
+
+def braking(clip, *, window=0.25, high=2.0, low=0.35, horizon=2.5):
+    """Look for a fast interval followed by a disjoint slow one, plus running pose cues.
+
+    Speeds refer to the root on the ground plane. Durations are in seconds.
+    The interval between the end of the fast window and the start of the slow
+    window is bounded by horizon. Angle and correlation estimates require the
+    human joint labels and are restricted to the centres of fast windows.
+    """
+    if not np.isfinite([window, high, low, horizon]).all() or not (
+        window > 0 and high > low >= 0 and horizon >= 0
+    ):
+        raise ValueError("expected a positive window, high > low >= 0 and a nonnegative horizon")
+    k = max(1, round(window * clip.fps))
+    steps = norm(np.diff(clip.root[:, [0, 2]], axis=0)) * clip.fps
+    speed = np.convolve(steps, np.full(k, 1.0 / k), "valid") if len(steps) >= k else np.empty(0)
+    starts = np.arange(len(speed))
+    fast = starts[speed >= high]
+    # The latest preceding high window has the smallest nonnegative gap.
+    prev = np.searchsorted(fast, starts - k, side="right") - 1
+    eligible = prev >= 0
+    eligible[eligible] &= starts[eligible] - fast[prev[eligible]] - k <= horizon * clip.fps
+    hits = starts[eligible & (speed <= low)]
+    slow = int(hits[0]) if hits.size else None
+    ids = fast + k // 2
+    if slow is not None:
+        ids = ids[ids < slow]
+    result = dict(
+        window_steps=k,
+        high_m_s=high,
+        low_m_s=low,
+        horizon_s=horizon,
+        peak_window_m_s=_stat(np.max, speed),
+        slowest_after_high_m_s=_stat(np.min, speed[eligible]),
+        stop_candidate=bool(hits.size) if len(steps) >= 2 * k else None,
+        slow_start_s=slow / clip.fps if slow is not None else None,
+        fast_centres=len(ids),
+        knee_p95_deg=None,
+        elbow_p95_deg=None,
+        elbow_p05_deg=None,
+        arm_elbow_corr=None,
+        wrist_height_p95_m=None,
+        trailing_leg_p95_deg=None,
+        opposite_corr=None,
+    )
+    if not len(ids):
+        return result
+    pos, world = clip.fk()
+    local = rotate(inv(world[ids, 0, None]), pos[ids] - pos[ids, 0, None])
+    r = clip.rig
+    lag, arm_z, wrist_y = [], [], []
+    for key, joints in (("knee", ("UpLeg", "Leg", "Foot")), ("elbow", ("Arm", "ForeArm", "Hand"))):
+        angles = []
+        for side in ("Left", "Right"):
+            a, b, c = (r.index(side + k) for k in joints)
+            angles.extend(flexion(local, a, b, c))
+            if key == "knee":
+                hip_to_foot = local[:, c] - local[:, a]
+                lag.extend(np.rad2deg(np.arctan2(-hip_to_foot[:, 2], -hip_to_foot[:, 1])))
+            else:
+                arm_z.extend(local[:, b, 2] - local[:, a, 2])
+                wrist_y.extend(local[:, c, 1] - local[:, a, 1])
+        result[f"{key}_p95_deg"] = _p95(angles)
+        if key == "elbow":
+            result["elbow_p05_deg"] = float(np.percentile(angles, 5))
+            result["wrist_height_p95_m"] = _p95(wrist_y)
+            if len(ids) >= 3 and min(np.std(arm_z), np.std(angles)) > 1e-9:
+                result["arm_elbow_corr"] = float(np.corrcoef(arm_z, angles)[0, 1])
+    result["trailing_leg_p95_deg"] = _p95(lag)
+    hands = local[:, r.index("LeftHand"), 2] - local[:, r.index("RightHand"), 2]
+    feet = local[:, r.index("RightFoot"), 2] - local[:, r.index("LeftFoot"), 2]
+    if len(ids) >= 3 and min(hands.std(), feet.std()) > 1e-9:
+        result["opposite_corr"] = float(np.corrcoef(hands, feet)[0, 1])
+    return result
