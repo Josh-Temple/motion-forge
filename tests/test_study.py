@@ -57,3 +57,27 @@ def test_contact_sensitivity_and_joint_peaks_are_traceable():
         assert 0 < int(row["peak_body_frame"]) < int(source["frames"])
         assert bool(row["extra_35"]) == (row["role"] in ("block", "final"))
     assert not inputs
+
+
+def test_comparisons_have_common_masks_and_no_context_cases():
+    from motion_forge.metrics import human_features, infer_contacts
+    from research.corpus import MARKERS
+    from research.profiles import comparisons
+
+    expected = list(comparisons())
+    actual = read("profiles")
+    assert {r["action"] for r in actual} == set(ACTIONS)
+    for a, b in zip(actual, expected, strict=True):
+        assert (
+            a["feature"] == b["feature"] and a["action"] == b["action"] and a["take"] == b["take"]
+        )
+        assert int(a["group_n"]) == sum(
+            s["role"] != "context" and s["action"] == a["action"] for s in search()
+        )
+        for key in ("minimum", "median", "maximum", "reference", "block", "final"):
+            np.testing.assert_allclose(float(a[key]), b[key], rtol=0, atol=1e-8)
+    drop = next(r for r in actual if r["feature"] == "post_contact_drop_m")
+    c = generate("jump_land")
+    inferred = human_features(infer_contacts(c, MARKERS))["post_contact_drop_m"]
+    assert abs(float(drop["final"]) - inferred) < 1e-8
+    assert abs(float(drop["final"]) - human_features(c)["post_contact_drop_m"]) > 0.04
