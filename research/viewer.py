@@ -92,7 +92,7 @@ def build():
     return data
 
 
-def package(path=None):
+def package(path=None, *, review=False):
     data = build()
     script = "const studies=" + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n"
     out = Path("viewer")
@@ -103,9 +103,15 @@ def package(path=None):
         media = {
             r["id"]: "data:video/mp4;base64,"
             + base64.b64encode((out / "media" / (r["id"] + ".mp4")).read_bytes()).decode("ascii")
-            for r in [*data, {"id": "sequence"}]
+            for r in (data if review else [*data, {"id": "sequence"}, {"id": "elbows"}])
         }
-        html = (out / "index.html").read_text(encoding="utf-8")
+        template = "review.html" if review else "index.html"
+        html = (out / template).read_text(encoding="utf-8")
+        if review:
+            code = (out / "review.js").read_text(encoding="utf-8")
+            html = html.replace(
+                '<script src="review.js"></script>', "<script>" + code + "</script>"
+            )
         html = html.replace(
             '<script src="data.js"></script>',
             "<script>" + script + "window.clips=" + json.dumps(media) + ";</script>",
@@ -117,4 +123,10 @@ def package(path=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--portable", type=Path)
-    package(parser.parse_args().portable)
+    parser.add_argument("--review", type=Path, help="standalone unlabelled video test")
+    args = parser.parse_args()
+    if args.review and args.portable and args.review.resolve() == args.portable.resolve():
+        parser.error("choose two distinct destinations")
+    package(args.portable)
+    if args.review:
+        package(args.review, review=True)

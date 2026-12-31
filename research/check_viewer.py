@@ -109,6 +109,18 @@ def inspect(page, width, data):
     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
     page.click("#sequence summary")
     page.wait_for_function("el('sample').paused")
+    page.click("#elbows summary")
+    page.wait_for_function("el('arms').hasAttribute('src')")
+    page.evaluate("el('arms').play()")
+    page.wait_for_function("el('arms').currentTime>0.05")
+    assert abs(page.evaluate("el('arms').duration") - 66 / 30) < 0.001
+    assert page.locator("#download-arms").get_attribute("download") == "elbows.mp4"
+    assert page.locator("#download-arms").get_attribute("href")
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    page.check("#mask")
+    page.wait_for_function("el('arms').paused")
+    for hidden in ("#metrics", "#stamp", "#elbows", "#sequence"):
+        assert page.is_hidden(hidden)
 
 
 def main():

@@ -84,7 +84,8 @@ thead{background:#dde7e2}
 #notes p{margin:4px 0}
 footer{padding:0 0 24px}
 footer summary{min-height:48px}
-#sample{width:min(100%,780px);display:block;aspect-ratio:22/19;background:var(--paper);margin:0 auto 12px;border-radius:10px}
+#sample,#arms{width:min(100%,780px);display:block;aspect-ratio:22/19;background:var(--paper);margin:0 auto 12px;border-radius:10px}
+#arms{aspect-ratio:4/3}
 [hidden]{display:none!important}
 @media(max-width:1080px){main{grid-template-columns:198px minmax(0,1fr);gap:18px}.group button{padding-inline:10px}#list button{font-size:13px;padding-inline:6px;grid-template-columns:21px 1fr 14px}}
 @media(max-width:900px){
@@ -167,6 +168,12 @@ footer summary{min-height:48px}
 <video id="sample" muted playsinline controls loop preload="none" aria-label="合成例の補正前と補正後"></video>
 <p>把持を想定した時刻から両手首の間隔を 43.2 cm に保つ設定です。物体の重さや指の接触は再現していません。<a id="download-sample" download="sequence.mp4">合成例の MP4 ↓</a></p>
 </details>
+<details id="elbows">
+<summary>走行停止の追加比較　肘の曲げと遅れ</summary>
+<p>すべて自作。左が走行停止の B、中央は走るときの腕振りに合わせて肘を最大 40° 余分に曲げる案、右はさらに肘の動きだけを 0.10 秒遅らせた案です。上から正面・側面・斜め。</p>
+<video id="arms" muted playsinline controls loop preload="none" aria-label="走行停止の肘の動き 3 案"></video>
+<p>手首が最も高くなる瞬間と踏み出す足を見比べてください。遅れを付けると手首の速度変化の最大値は下がりました。どちらが自然に見えるかは未検証です。<a id="download-arms" download="elbows.mp4">肘の比較 MP4 ↓</a></p>
+</details>
 </section>
 </main>
 <footer><details><summary>比較方法と出典</summary>
@@ -203,10 +210,11 @@ function heading(){
   el("stamp").textContent="CMU "+item.take+"　/　"+item.seconds.toFixed(2)+" s　/　30 fps";
   el("current").value=index;
   [...el("list").children].forEach((b,i)=>pressed(b,i===index));
-  el("observations").hidden=el("mask").checked;
-  el("movie").hidden=el("mask").checked;
-  el("sequence").hidden=el("mask").checked;
-  if(el("sequence").hidden)el("sample").pause();
+  const masked = el("mask").checked;
+  for (const id of ["observations","movie","stamp","metrics","sequence","elbows"]) {
+    el(id).hidden=masked;
+  }
+  if(masked) extras.forEach(v=>v.pause());
 }
 function layout(){
   const single=!grid && track<3;
@@ -297,26 +305,34 @@ el("back").onclick=()=>step(-1);
 el("repeat").onclick=()=>{movie.loop=!movie.loop;pressed(el("repeat"),movie.loop)};
 el("rate").onchange=e=>movie.playbackRate=Number(e.target.value);
 el("seek").oninput=e=>seek(Number(e.target.value));
-movie.onplay=()=>{el("sample").pause();playback();pump()};
-el("sample").onplay=()=>movie.pause();
-el("sequence").ontoggle=async ()=>{
-  const sample=el("sample");
-  if(!el("sequence").open){sample.pause();return}
-  movie.pause();
-  if(sample.hasAttribute("src")||sample.dataset.loading)return;
-  sample.dataset.loading="true";
-  const file="media/sequence.mp4";
-  let src=window.clips?.sequence||file;
-  if(!window.clips && /^https?:$/.test(location.protocol)){
-    try{
-      const response=await fetch(file);
-      if(response.ok)src=URL.createObjectURL(await response.blob());
-    }catch(e){ /* fall back to direct source */ }
-  }
-  sample.src=src;
-  el("download-sample").href=src;
-  sample.load();
-};
+const extras = [el("sample"),el("arms")];
+movie.onplay=()=>{extras.forEach(v=>v.pause());playback();pump()};
+function comparison(id, video) {
+  const section=el(id);
+  video.onplay=()=>{
+    movie.pause();
+    extras.forEach(v=>{if(v!==video)v.pause()});
+  };
+  section.ontoggle=async ()=>{
+    if(!section.open){video.pause();return}
+    movie.pause();
+    if(video.hasAttribute("src")||video.dataset.loading)return;
+    video.dataset.loading="true";
+    const file="media/"+id+".mp4";
+    let src=window.clips?.[id]||file;
+    if(!window.clips && /^https?:$/.test(location.protocol)){
+      try{
+        const response=await fetch(file);
+        if(response.ok)src=URL.createObjectURL(await response.blob());
+      }catch(e){ /* fall back to direct source */ }
+    }
+    video.src=src;
+    el("download-"+video.id).href=src;
+    video.load();
+  };
+}
+comparison("sequence",el("sample"));
+comparison("elbows",el("arms"));
 movie.onpause=()=>{playback();drawTime()};
 movie.onseeked=drawTime;
 movie.onerror=()=>el("error").hidden=false;

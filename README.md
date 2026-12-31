@@ -6,6 +6,8 @@
 
 ## まず動きを見る
 
+**動作名を知らずに試す場合**は一覧を読む前に [視認テスト](viewer/review.html) を開く。全 12 組を等速で再生し、動作の説明と自然さの判断を別々に記録できる。回答は端末内にだけ保存し、外部に送信しない。[保存と集計の手順](research/README.md#動作名を伏せた動画評価) を参照。
+
 リポジトリの ZIP を展開し、**viewer/index.html** をブラウザで開く。GitHub 上で HTML を開くとソース表示になる。スマホ用に動画を埋め込んだ単体 HTML を生成する方法もある。通信・ログイン・常駐サーバーは不要。ファイルのプレビュー機能で JavaScript が動かない場合はブラウザか下表の MP4 を使う。
 
 - 左から **R 実測抜粋 / A 自作の粗いキーポーズ補間 / B 自作の改善版**。上から正面・側面・斜め。同一動作内で縮尺とカメラを固定し、実時間で再生。緑は本人の左、頭部の短い棒は向きの目安。
@@ -45,7 +47,7 @@ motion-forge generate walk_stop -o .local/walk.json
 motion-forge inspect .local/walk.json --rig-only -o .local/body.rig.json
 motion-forge report .local/walk.json --human -o .local/walk-report.json
 motion-forge convert .local/walk.json -o .local/walk.bvh
-python -m research.viewer --portable ../motion-forge.html
+python -m research.viewer --portable ../motion-forge.html --review ../motion-forge-review.html
 ```
 
 検索は同梱の索引を使い、データを取得しない。正本は [共通形式の JSON](docs/FORMAT.md)。m・Y 上・正面 +Z・局所四元数 xyzw。BVH には接地マスク、ライセンス、編集履歴を格納できないため JSON を併存させる。外部 BVH を cm から読むときは `--scale 0.01`、Z 上・正面 −Y は `--z-up` を指定する。
