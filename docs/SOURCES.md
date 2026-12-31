@@ -32,7 +32,7 @@
 
 |対象|調査結果・判断|今回の設計または次の検証|
 |---|---|---|
-|[MANN Dog, Starke et al. 2018](https://github.com/sebastianstarke/AI4Animation/tree/master/AI4Animation/SIGGRAPH_2018)|犬の歩・速歩・駈歩・休止。二次情報 51 BVH 約30分 60 Hz 21関節。データ CC BY-NC 4.0 **× / △ / △**、コード別条件|4 脚接地順の候補。現状の多脚例は合成のみ|
+|[MANN Dog, Starke et al. 2018](https://github.com/sebastianstarke/AI4Animation/tree/master/AI4Animation/SIGGRAPH_2018)|犬の歩・速歩・駈歩・休止。二次情報 51 BVH 約30分 60 Hz 21関節。データ CC BY-NC 4.0 **× / △ / △**、コード別条件|4 脚接地順の候補。四脚作例は自作|
 |[RGBD-Dog, CVPR 2020](https://github.com/CAMERA-Bath/RGBD-Dog)|犬 5 頭、5 種、RGB 59.97 Hz、Kinect 約6 Hz、BVH、マーカー。教員による学術申請が必要、**△ / ? / ?**|先頭中立姿勢の分離、複数周波数同期。申請なし|
 |[FlyGym / NeuroMechFly v2](https://github.com/NeLy-EPFL/flygym)|ハエの身体・感覚シミュレータ、刻み幅依存。コード Apache 2.0 **○ / ○ / ○**、表示・変更・NOTICE 条件|脚ごとの位相や接地を検査。合成と実測を分離|
 |[MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie)|ヒューマノイド・四脚・腕の MJCF モデル。収録 FPS なし。モデルごとの LICENSE **△ / △ / △**|実機前にモデル軸と可動域の照合が必要。制御出力は対象外|
@@ -53,3 +53,9 @@
 |[Vaxenburg et al., Nature 2025, FlyBody](https://doi.org/10.1038/s41586-025-09029-4) の [fruitfly.xml](https://github.com/TuragaLab/flybody/blob/d015e9bfe441bd90ae431bac24c55cb74bdbce26/flybody/fruitfly/assets/fruitfly.xml)|ショウジョウバエ 67 リンク、102 回転軸、うち脚 66、浮遊根。固定 FPS なし。[cm 系の単位](https://github.com/TuragaLab/flybody/blob/d015e9bfe441bd90ae431bac24c55cb74bdbce26/flybody/tasks/constants.py#L12-L21)。筋・映像・行動データは使っていない|本体 [Apache-2.0](https://github.com/TuragaLab/flybody/blob/d015e9bfe441bd90ae431bac24c55cb74bdbce26/LICENSE) **○ / ○ / ○**。ライセンス・著作権等の表示、変更表示、該当 NOTICE などを維持。リンク先の追加データには適用を仮定しない|
 
 関連する [FlyGym の抽出記録](https://github.com/NeLy-EPFL/flygym/blob/a63dc91a7ce432452e6521c2f3dcc1a7c2c7c6bc/src/flygym_demo/complex_terrain/assets/single_steps_flybody.meta.json) は前・中・後脚を 200 位相に標本化し、各脚の 7 自由度を記載。シミュレーションの時間刻み、周期の標本数、ビデオの撮影 FPS を区別する。今回の FlyBody 試験ではこの軌道を利用しない。
+
+## 六脚の追加試験
+
+[NeLy, EPFL, FlyGym](https://github.com/NeLy-EPFL/flygym/tree/a63dc91a7ce432452e6521c2f3dcc1a7c2c7c6bc) の [Spotlight 歩行例](https://github.com/NeLy-EPFL/flygym/blob/a63dc91a7ce432452e6521c2f3dcc1a7c2c7c6bc/src/flygym_demo/spotlight_data/assets/spotlight_behavior_clip.npz)。作者が歩行の実験記録として [再生例](https://github.com/NeLy-EPFL/flygym/blob/a63dc91a7ce432452e6521c2f3dcc1a7c2c7c6bc/scripts/replay_behavior_cpu.py#L1-L10) と [配列の説明](https://github.com/NeLy-EPFL/flygym/blob/a63dc91a7ce432452e6521c2f3dcc1a7c2c7c6bc/src/flygym_demo/spotlight_data/preprocessing.py#L10-L49) を提供。固定版の GitHub から申請不要で取得した同梱の 1 試行、330 Hz、660 標本、脚ごとに 5 点と 7 自由度。clip 内の点の予測と再構成の前後成分から、相対時差の要約だけを取得した。[計測法](../research/GAIT.md) と [版の照合](../research/spotlight.py) を参照。
+
+[パッケージと同梱指定](https://github.com/NeLy-EPFL/flygym/blob/a63dc91a7ce432452e6521c2f3dcc1a7c2c7c6bc/pyproject.toml#L137-L149) は [Apache-2.0](https://github.com/NeLy-EPFL/flygym/blob/a63dc91a7ce432452e6521c2f3dcc1a7c2c7c6bc/LICENSE) **○ / ○ / ○**、再配布する場合はライセンス、権利表示、変更明示、該当する NOTICE 等を維持。別に配布される収録全体の条件は **? / ? / ?**。今回は同梱例の分析に限定し、原配列・軌道・実測動画は配布しない。FlyBody の骨格試験と別の実験。

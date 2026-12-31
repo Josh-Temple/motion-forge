@@ -31,6 +31,8 @@ CMU の [73 試行](src/motion_forge/data/study.csv) から 32,479 標本を分�
 
 走行減速の追加試験では、上の 73 件と別の **19 試行**を使った。[肘の動きだけを変えた比較動画](viewer/media/elbows.mp4) と [検出方法・追試設定](research/BRAKING.md) を参照。通常の検索結果 73 件と追加試験は別管理。
 
+また、[ショウジョウバエの 6 脚の位相](research/GAIT.md) を推定し、脚ごとの時間差を自作の別寸法の機構に移した。[比較動画](viewer/media/tripod.mp4) の最下段は真上からの投影。脚の支持が途切れる失敗と修正前後を含む。
+
 ## 使い始める
 
 Python 3.11 以上。動画出力に FFmpeg の libx264、映像の照合に ffprobe が必要。Blender・Chromium・MuJoCo は対応する連携検査のみで使う。以下はリポジトリ直下の POSIX シェルで実行する。
@@ -81,7 +83,7 @@ motion-forge render .local/joined.json --human --view oblique -o .local/joined.m
 python examples/carry_sequence.py --video --output .local/sequence
 ```
 
-同じ骨格と FPS が必要。上の例は先頭 169 標本の末尾 18 標本を重ねる。接続候補の提案は自動適用しない。2 本のときに限り、`--trim-tail` と `--skip-head` で各端の短縮標本数を選べる。異なる動作を同じボードに描画するときは長さをそろえる。視点は front / side / oblique / all。
+同じ骨格と FPS が必要。上の例は先頭 169 標本の末尾 18 標本を重ねる。接続候補の提案は自動適用しない。2 本のときに限り、`--trim-tail` と `--skip-head` で各端の短縮標本数を選べる。異なる動作を同じボードに描画するときは長さをそろえる。視点は front / side / oblique、3 視点の all と真上からの top。
 
 ### 骨格を差し替える
 
@@ -89,10 +91,12 @@ python examples/carry_sequence.py --video --output .local/sequence
 motion-forge generate quadruped -o .local/quad.json
 motion-forge generate tripod -o .local/six.json
 motion-forge render .local/six.json --view side -o .local/six.mp4
+motion-forge generate tripod --cycles 6 --leg-lags 0 .58 .13 .49 .09 .67 --duty .60 -o .local/offset.json
+motion-forge report .local/offset.json --gait Left0Tip Left1Tip Left2Tip Right0Tip Right1Tip Right2Tip --period-range .52 1.12 -o .local/gait.json
 python examples/robot_exchange.py .local/handoff
 ```
 
-[Blender Python・GLB 書出し・asset-forge とのファイル交換・MuJoCo](docs/INTEGRATION.md) に例がある。Blender がある環境では `python -m research.library .local/motion-forge.blend` で 11 本を 1 リグにまとめ、再読検査できる。任意階層の FK と BVH を共通化し、人体固有の生成器・計測・描画はアダプターに分離した。四脚と六脚は機構の例。実際の動物の歩容、実機制御、外部の asset-forge との接続、自然言語の解釈、FBX と glTF の直接入出力は未検証または未実装。
+[Blender Python・GLB 書出し・asset-forge とのファイル交換・MuJoCo](docs/INTEGRATION.md) に例がある。Blender がある環境では `python -m research.library .local/motion-forge.blend` で 11 本を 1 リグにまとめ、再読検査できる。任意階層の FK と BVH を共通化し、人体固有の生成器・計測・描画はアダプターに分離した。四脚と六脚は機構の例。動物らしさの判定、実機制御、外部の asset-forge との接続、自然言語の解釈、FBX と glTF の直接入出力は未検証または未実装。
 
 ## 検査と追試
 

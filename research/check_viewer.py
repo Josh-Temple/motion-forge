@@ -117,9 +117,17 @@ def inspect(page, width, data):
     assert page.locator("#download-arms").get_attribute("download") == "elbows.mp4"
     assert page.locator("#download-arms").get_attribute("href")
     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    page.click("#tripod summary")
+    page.wait_for_function("el('legs').hasAttribute('src')")
+    page.evaluate("el('legs').play()")
+    page.wait_for_function("el('legs').currentTime>0.05 && el('arms').paused")
+    assert abs(page.evaluate("el('legs').duration") - 72 / 30) < 0.001
+    assert page.evaluate("[el('legs').videoWidth, el('legs').videoHeight]") == [1200, 800]
+    assert page.locator("#download-legs").get_attribute("href")
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
     page.check("#mask")
-    page.wait_for_function("el('arms').paused")
-    for hidden in ("#metrics", "#stamp", "#elbows", "#sequence"):
+    page.wait_for_function("el('legs').paused")
+    for hidden in ("#metrics", "#stamp", "#elbows", "#sequence", "#tripod"):
         assert page.is_hidden(hidden)
 
 

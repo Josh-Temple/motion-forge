@@ -84,8 +84,9 @@ thead{background:#dde7e2}
 #notes p{margin:4px 0}
 footer{padding:0 0 24px}
 footer summary{min-height:48px}
-#sample,#arms{width:min(100%,780px);display:block;aspect-ratio:22/19;background:var(--paper);margin:0 auto 12px;border-radius:10px}
+#sample,#arms,#legs{width:min(100%,780px);display:block;aspect-ratio:22/19;background:var(--paper);margin:0 auto 12px;border-radius:10px}
 #arms{aspect-ratio:4/3}
+#legs{aspect-ratio:3/2}
 [hidden]{display:none!important}
 @media(max-width:1080px){main{grid-template-columns:198px minmax(0,1fr);gap:18px}.group button{padding-inline:10px}#list button{font-size:13px;padding-inline:6px;grid-template-columns:21px 1fr 14px}}
 @media(max-width:900px){
@@ -174,6 +175,12 @@ footer summary{min-height:48px}
 <video id="arms" muted playsinline controls loop preload="none" aria-label="走行停止の肘の動き 3 案"></video>
 <p>手首が最も高くなる瞬間と踏み出す足を見比べてください。遅れを付けると手首の速度変化の最大値は下がりました。どちらが自然に見えるかは未検証です。<a id="download-arms" download="elbows.mp4">肘の比較 MP4 ↓</a></p>
 </details>
+<details id="tripod">
+<summary>六脚の歩行　振り出しの順序と支持時間</summary>
+<p>自作の簡略機構です。左は交互に 3 脚ずつ動かし、中央と右は脚ごとにタイミングをずらします。足を地面に置く計画は 1 周期のうち左 59%、中央 50%、右 60% です。</p>
+<video id="legs" muted playsinline controls loop preload="none" aria-label="六脚の姿勢比較、正面・側面・斜め・真上"></video>
+<p>上から正面・側面・斜め・真上。最下段で左右の足先を追い、他の視点で高さを確認できます。中央では 2 脚だけで支える区間があります。実際の昆虫の再現や安定性の判定はしていません。<a id="download-legs" download="tripod.mp4">六脚の比較 MP4 ↓</a></p>
+</details>
 </section>
 </main>
 <footer><details><summary>比較方法と出典</summary>
@@ -211,7 +218,7 @@ function heading(){
   el("current").value=index;
   [...el("list").children].forEach((b,i)=>pressed(b,i===index));
   const masked = el("mask").checked;
-  for (const id of ["observations","movie","stamp","metrics","sequence","elbows"]) {
+  for (const id of ["observations","movie","stamp","metrics","sequence","elbows","tripod"]) {
     el(id).hidden=masked;
   }
   if(masked) extras.forEach(v=>v.pause());
@@ -305,7 +312,7 @@ el("back").onclick=()=>step(-1);
 el("repeat").onclick=()=>{movie.loop=!movie.loop;pressed(el("repeat"),movie.loop)};
 el("rate").onchange=e=>movie.playbackRate=Number(e.target.value);
 el("seek").oninput=e=>seek(Number(e.target.value));
-const extras = [el("sample"),el("arms")];
+const extras = [el("sample"),el("arms"),el("legs")];
 movie.onplay=()=>{extras.forEach(v=>v.pause());playback();pump()};
 function comparison(id, video) {
   const section=el(id);
@@ -333,6 +340,7 @@ function comparison(id, video) {
 }
 comparison("sequence",el("sample"));
 comparison("elbows",el("arms"));
+comparison("tripod",el("legs"));
 movie.onpause=()=>{playback();drawTime()};
 movie.onseeked=drawTime;
 movie.onerror=()=>el("error").hidden=false;

@@ -8,6 +8,7 @@ from pathlib import Path
 
 from .authoring import ACTIONS, SUPPORTS, Tuning, generate
 from .catalog import search
+from .gait import gait
 from .kinematics import Limb, aim, plant, solve_two_bone
 from .metrics import braking, human_features, infer_contacts, quality, seam, transition
 from .model import load, load_rig, save
@@ -122,8 +123,16 @@ def _run(args):
                 raise ValueError("tuning applies to the mannequin only")
             if args.stage != "final":
                 raise ValueError("multiped demos have only a final stage")
-            c = example(DEMOS[args.action][0], fps=args.fps)
+            c = example(
+                DEMOS[args.action][0],
+                fps=args.fps,
+                lags=args.leg_lags,
+                duty=0.59 if args.duty is None else args.duty,
+                cycles=3 if args.cycles is None else args.cycles,
+            )
         else:
+            if any(v is not None for v in (args.leg_lags, args.duty, args.cycles)):
+                raise ValueError("--leg-lags, --cycles and --duty are for quadruped or tripod")
             tuning = Tuning(**json.loads(args.tuning)) if args.tuning else None
             c = generate(args.action, fps=args.fps, stage=args.stage, tuning=tuning)
     elif op in ("join", "render", "match"):
@@ -203,6 +212,10 @@ def _run(args):
                 metrics.update(human_features(c, args.floor))
             if args.braking:
                 metrics["braking"] = braking(c)
+            if bool(args.gait) != bool(args.period_range):
+                raise ValueError("use --gait and --period-range together")
+            if args.gait:
+                metrics["gait"] = gait(c, args.gait, args.period_range)
             if args.seam:
                 metrics["seams"] = {i: seam(c, i) for i in args.seam}
             if args.transition:
@@ -261,6 +274,15 @@ def parser():
             continue
         if name == "generate":
             s.add_argument("action", choices=list(ACTIONS) + list(DEMOS))
+            s.add_argument(
+                "--leg-lags",
+                type=_finite,
+                nargs="+",
+                metavar="TURNS",
+                help="multiped lags relative to left front (0), left then right, front to rear",
+            )
+            s.add_argument("--cycles", type=int, help="multiped cycle count (1–100), default 3")
+            s.add_argument("--duty", type=_finite, help="multiped contact fraction per cycle")
             s.add_argument("--stage", choices=["block", "pin", "final"], default="final")
             s.add_argument("--fps", type=_finite, default=60.0)
             s.add_argument(
@@ -371,6 +393,13 @@ def parser():
             s.add_argument("--human", action="store_true", help="requires the study's joint naming")
         if name == "report":
             s.add_argument(
+                "--gait",
+                nargs="+",
+                metavar="TIP",
+                help="body-frame gait timing relative to the first tip",
+            )
+            s.add_argument("--period-range", type=_finite, nargs=2, metavar=("MIN_S", "MAX_S"))
+            s.add_argument(
                 "--braking",
                 action="store_true",
                 help="human running and deceleration cues, not force measurements",
@@ -388,7 +417,12 @@ def parser():
                 help="half-open overlap indices with 0.1 s margin on each side",
             )
         if name == "render":
-            s.add_argument("--view", choices=["all", *VIEWS], default="all")
+            s.add_argument(
+                "--view",
+                choices=["all", *VIEWS, "top"],
+                default="all",
+                help="all shows front, side and oblique. Use top for a plan view.",
+            )
             s.add_argument("--fps", type=int, default=30)
             s.add_argument(
                 "--cell", type=int, nargs=2, default=[640, 480], metavar=("WIDTH", "HEIGHT")

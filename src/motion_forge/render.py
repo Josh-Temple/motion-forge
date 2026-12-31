@@ -70,8 +70,11 @@ def wire(clip, human=False):
 
 
 def project(points, view):
-    a = np.deg2rad(VIEWS[view])
     x, y, z = np.moveaxis(points, -1, 0)
+    if view == "top":
+        # Forward (+Z) goes right, the subject's left (+X) is up.
+        return np.stack([z, -x, y], -1)
+    a = np.deg2rad(VIEWS[view])
     return np.stack([x * np.cos(a) + z * np.sin(a), -y, z * np.cos(a) - x * np.sin(a)], -1)
 
 
@@ -87,22 +90,21 @@ class Board:
         w, h = cell
         self.size = w * len(figures), h * len(views)
         coords = [[project(f.points, v) for f in figures] for v in views]
-        # Horizontal framing can differ by angle. All elevations and scales are shared.
+        # One fixed framing per angle and one scale for the full comparison.
         centers = []
-        extent = 0.001
+        extent = vertical = 0.001
         for row in coords:
             xlo = min(p[..., 0].min() for p in row)
             xhi = max(p[..., 0].max() for p in row)
-            centers.append((xlo + xhi) / 2)
+            bottom = max(0.0, max(p[..., 1].max() for p in row))
+            top = min(p[..., 1].min() for p in row)
+            centers.append([(xlo + xhi) / 2, (top + bottom) / 2, 0])
             extent = max(extent, xhi - xlo)
-        bottom = max(0.0, max(p[..., 1].max() for p in coords[0]))
-        top = min(p[..., 1].min() for p in coords[0])
-        scale = 0.89 * min(w / extent, h / max(bottom - top, 0.001))
+            vertical = max(vertical, bottom - top)
+        scale = 0.89 * min(w / extent, h / vertical)
         self.coords = []
         for row, centre in zip(coords, centers, strict=True):
-            self.coords.append(
-                [(p - [centre, (top + bottom) / 2, 0]) * scale + [w / 2, h / 2, 0] for p in row]
-            )
+            self.coords.append([(p - centre) * scale + [w / 2, h / 2, 0] for p in row])
 
     def frame(self, number, aa=2):
         width, height = self.size

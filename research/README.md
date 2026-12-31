@@ -105,3 +105,7 @@ robots の `--cache` は unitree_g1 と unitree_go2 サブディレクトリの�
 4. 初期実装 [863b546](../reports/refine_prototype.csv) は軌道そのものだけを平滑化し、上限が脚長だけに依存した。微小な補正にも遊脚の大幅な書換えが起きた。新しい判定でも、別の場所に大きな既存ピークがあると局所的な悪化を見逃し得る。支持の意味、接続部、見た目は別に確認する。閾値はこの実験の編集方針で、種や機体の安全基準ではない。
 
 [走行の追加検査](BRAKING.md) は本体 73 試行と別の 19 ファイルを対象にする。走行の肘角を変える自作動画を再生成する場合は `python -m research.elbows --video viewer/media/elbows.mp4`。check_video はこの追加動画も照合する。
+
+## 多脚の歩行周期・支持の比較
+
+[六脚歩行の位相と支持の検査](GAIT.md) に歩行記録 1 例と、原本不要の手続き生成 60 条件を分けて記録した。動画 13 本を再生成するときは、`python -m research.tripod --video viewer/media/tripod.mp4` も実行してから `research.check_video` で照合する。
