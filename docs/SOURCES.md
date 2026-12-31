@@ -1,0 +1,43 @@
+# 取得目録とライセンス台帳
+
+調査日 2026-12-31 UTC。対象は**データ**、コード、メッシュ、重みを分けて扱う。○ は出典が示す範囲で利用可、△ は制限・個別確認、× は標準許諾で不可、? は未確認（取得・利用を保留）。順序は **商用 / 改変 / 再配布**。立場の異なる第三者の権利まで保証しない。[独立レビュー](SOURCE_REVIEW.md) に固定版 URL、二次資料、重複 ID、条件の食い違いを記録した。リンク先を含む最新版の条件を利用前に再確認すること。
+
+## 使用した資料と表示
+
+**Carnegie Mellon University Graphics Lab Motion Capture Database**
+
+> The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
+
+- [本家](https://mocap.cs.cmu.edu/)の ASF/AMC を Bruce Hahne が MotionBuilder 向け BVH に変換（2010）。[una-dinosauria ミラーの利用条件 L169–183](https://github.com/una-dinosauria/cmu-mocap/blob/09a07f54f3bbb58797325f009282d0b2048a2871/READMEFIRST.txt#L169-L183)で商用・研究利用、変換の追加制約なしを確認。本家には直接接続できず。**○ / ○ / △**。原本の再配布や再許諾は行わない。CC0 とみなさない。論文の書誌連絡を希望する旨の記載あり。
+- ミラー 2,548 BVH（2,181 固有 Git blob）。公称 120 Hz、今回 31 関節＋末端 7。歩走・跳躍・演技・日常作業。採用は [固定 64 窓](../src/motion_forge/data/study.csv)。T ポーズ除去、単位換算、初期方位・床補正、時間切出し、要約、投影・間引きした棒画動画に加工。原軌道は含めない。
+
+**[100STYLE](https://www.ianxmason.com/100style/)** — Ian Mason, Sebastian Starke, Taku Komura (2022), [Real-Time Style Modelling of Human Locomotion via Feature-Wise Transformations and Local Motion Phases](https://doi.org/10.1145/3522618). [作者の宣言](https://github.com/ianxmason/local-phases/blob/f779488480182ba756db691c607893a8db558605/ReadMe.md#licensing)と [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) に従い **○ / ○ / ○**（クレジット、ライセンス、出典、改変表示、追加制限なし）。作者ページは直接接続不可。データと AI4Animation コード、Y Bot、他の変換版のモデルは別条件。
+
+- 100 スタイル、歩走の前後左右・遷移等。[作者のカット表](https://github.com/ianxmason/local-phases/blob/f779488480182ba756db691c607893a8db558605/data-labelling/Unity/Assets/Data/Frame_Cuts.csv)の数値ペア 810 組、差分合計 4,055,978。作者 GitHub の [Swimming_FW.bvh](https://github.com/ianxmason/local-phases/blob/f779488480182ba756db691c607893a8db558605/data-labelling/Unity/Assets/Data/Swimming_FW.bvh) のみ動作確認。実ファイルは 23 関節＋末端 5、約 60 Hz。cm と仮定して m に変換、接地推定、往復誤差の集計を [別紙](../reports/100style.json) に保存。CMU の件数には加えない。全データや学習済みモデルは未取得。
+
+## その他の指定起点
+
+|資料・取得方法|規模 / FPS / 骨格 / 内容|商用 / 改変 / 再配布 と判断|
+|---|---|---|
+|[HOLD](https://github.com/rai-opensource/hold)・Git LFS 対象 BVH を選択|RAI Institute & Boston Dynamics、Vicon 276 原収録＋鏡像、4,053,854 フレーム、公称 120 Hz。歩走・横移動・椅子・箱。Z 上、足裏推定点、プロップ、G1 転写版。総関節数未確認|[CC BY 4.0](https://github.com/rai-opensource/hold/blob/main/LICENSE) **○ / ○ / ○**。表示条件は上記と同様。LFS 403、ポインターのみ。公称 576.6 分と単純計算 563.0 分の差は未解消。[80% 版は時間も変わる](https://github.com/rai-opensource/hold/blob/main/docs/process.md)|
+|[gait-motion](https://github.com/na-bey/gait-motion)・コードから生成|27 関節、30 Hz、歩き 32、小走り 20、遷移 396 フレーム、BVH/CSV。実測ではない|コード [MIT](https://github.com/na-bey/gait-motion/blob/main/LICENSE) **○ / ○ / ○**。著作権・許諾表示保持。生成物は個別に確認。実装の転用なし|
+|[Bandai Namco Research](https://github.com/BandaiNamcoResearchInc/Bandai-Namco-Research-Motiondataset)・GitHub ZIP|3 人、[1](https://github.com/BandaiNamcoResearchInc/Bandai-Namco-Research-Motiondataset/tree/master/dataset/Bandai-Namco-Research-Motiondataset-1) 日常・格闘・ダンス等 17×15 種、36,673 フレーム、[2](https://github.com/BandaiNamcoResearchInc/Bandai-Namco-Research-Motiondataset/tree/master/dataset/Bandai-Namco-Research-Motiondataset-2) 移動・手等 10×7 種、384,931 フレーム。ともに 30 Hz、BVH 22 関節は二次情報|データ CC BY-NC 4.0 **× / △ / △**。非商用、表示・変更明示。商用は別途相談。Blender ツールは MIT|
+|[AMASS](https://amass.is.tue.mpg.de/)・アカウントと規約確認後に個別取得|論文時点 15 データセット、300 人超、11,000 動作超・40 h 超、FPS は元収録別。SMPL+H、DMPL、SMPL-X、日常・スポーツ等|[作者の利用条件](https://github.com/nghorbani/amass/blob/master/LICENSE.txt) **× / △ / ×**。非商用の研究・教育・芸術、単一利用者。改変条項と追加許諾、人体モデルの別契約も要確認。商用学習不可。同意・取得なし|
+|[LAFAN1](https://github.com/ubisoft/ubisoft-laforge-animation-dataset)・Git LFS ZIP|5 人、77 系列、496,672 フレーム、30 Hz。22 関節 BVH（二次）、障害物・歩走・戦闘・ダンスなど|CC BY-NC-ND 4.0 **× / △ / △**。非商用の私的改変と改変物共有を区別。共有は非商用の未改変物に表示を付す。比較動画の対象外|
+|[BONES-SEED](https://huggingface.co/datasets/bones-studio/seed)・条件確認後 HF で申請|[二次資料](https://github.com/NVlabs/GR00T-WholeBodyControl/blob/main/docs/source/user_guide/training_data.md) 522 人、71,132 原本＋71,088 鏡像、約 288 h、120 Hz、8 分類、SOMA Uniform/Proportional BVH・G1 CSV|**? / ? / △**。[契約本文](https://bones.studio/info/seed-license)は直接未確認。同意・資格・再配布の制限ありとされるため取得なし。[viewer](https://github.com/bones-studio/seed-viewer) の Apache 2.0 をデータに適用しない|
+|[DeepFly3D](https://github.com/NeLy-EPFL/DeepFly3D)・コードとサンプルへの案内|係留ハエの多視点 2D→3D 推定、例 7 カメラ×15 時刻×38 点。入出力 FPS は設定依存。固定本数のモーション集ではない|データ・重み **? / ? / ?**。コード LICENSE は LGPLv3、README は GPLv3 表示で不一致。組み込み保留|
+|[Handcraft](https://github.com/kevintngo/handcraft)・GLB、Blender、Unreal|64 動作×左右、60 Hz、片側 16 骨。指・手首・物体の持ち替え、マスクとイベント。実測かは未確定|リポジトリ MIT **○ / ○ / ○**、著作権表示と許諾文、Three.js NOTICE を維持。外部エンジン等は別条件|
+
+## 追加の研究・OSS、適用先
+
+|対象|調査結果・判断|今回の設計または次の検証|
+|---|---|---|
+|[MANN Dog, Starke et al. 2018](https://github.com/sebastianstarke/AI4Animation/tree/master/AI4Animation/SIGGRAPH_2018)|犬の歩・速歩・駈歩・休止。二次情報 51 BVH 約30分 60 Hz 21関節。データ CC BY-NC 4.0 **× / △ / △**、コード別条件|4 脚接地順の候補。現状の多脚例は合成のみ|
+|[RGBD-Dog, CVPR 2020](https://github.com/CAMERA-Bath/RGBD-Dog)|犬 5 頭、5 種、RGB 59.97 Hz、Kinect 約6 Hz、BVH、マーカー。教員による学術申請が必要、**△ / ? / ?**|先頭中立姿勢の分離、複数周波数同期。申請なし|
+|[FlyGym / NeuroMechFly v2](https://github.com/NeLy-EPFL/flygym)|ハエの身体・感覚シミュレータ、刻み幅依存。コード Apache 2.0 **○ / ○ / ○**、表示・変更・NOTICE 条件|脚ごとの位相や接地を検査。合成と実測を分離|
+|[MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie)|ヒューマノイド・四脚・腕の MJCF モデル。収録 FPS なし。モデルごとの LICENSE **△ / △ / △**|実機前にモデル軸と可動域の照合が必要。制御出力は対象外|
+|[Motion Matching](https://github.com/orangeduck/Motion-Matching)|コード MIT **○ / ○ / ○**、同梱 LAFAN1 系データは別条件|姿勢・軌道距離で接続候補を探す拡張。今期は明示的な時間重複と SLERP|
+|[Harvey et al., Robust Motion In-betweening 2020](https://github.com/ubisoft/ubisoft-laforge-animation-dataset) / [Kobayashi et al. 2023](https://arxiv.org/abs/2306.08861)|公式リポジトリと書誌から課題・評価単位を確認。論文の本文や図は未転載|補間区間とスタイルの比較を分離。同時収録や演者を跨ぐリークに注意|
+|[HuMBLE](https://arxiv.org/abs/2610.10489) / [HOLD 処理記録](https://github.com/rai-opensource/hold/blob/main/docs/process.md)|処理記録で足裏推定、箱の寸法推定、縮尺と時間の関係を確認。論文本文未確認|足先一点から足裏全体の識別へ発展させる。推定点をセンサー実測と呼ばない|
+
+資料の横断照合には [Shi の目録](https://github.com/Shimingyi/awesome-animation-datasets) と [DTMR](https://github.com/nicolejrkim/DTMR) も参照。上記は出典の記述と本プロジェクトの採用判断であり法的助言ではない。公開リポジトリにあることだけでは利用許諾としない。

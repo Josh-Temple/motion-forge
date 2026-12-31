@@ -1,0 +1,215 @@
+"""Kinematic diagnostics only. None means unobservable, never a perfect score."""
+
+from dataclasses import replace
+
+import numpy as np
+from scipy.ndimage import gaussian_filter1d
+
+from .kinematics import runs
+from .rotation import angle, inv, mul, rotate
+
+
+def norm(a):
+    return np.linalg.norm(a, axis=-1)
+
+
+def _stat(fn, a):
+    return float(fn(a)) if np.size(a) else None
+
+
+def _p95(a):
+    return _stat(lambda x: np.percentile(x, 95), a)
+
+
+def infer_contacts(
+    clip, markers, floor=0.0, *, clearance=0.035, vertical_speed=0.3, min_seconds=0.06
+):
+    """Estimate point contacts independently of horizontal speed to avoid censoring slide."""
+    pos = clip.fk()[0]
+    contacts = {}
+    for name in markers:
+        y = pos[:, clip.rig.index(name), 1]
+        smoothed = gaussian_filter1d(y, max(0.5, clip.fps * 0.018), mode="nearest")
+        vy = np.gradient(smoothed) * clip.fps if len(y) > 1 else np.zeros(1)
+        mask = (y <= floor + clearance) & (abs(vy) <= vertical_speed)
+        for a, b in runs(mask):
+            if b - a < clip.fps * min_seconds:
+                mask[a:b] = False
+        contacts[name] = mask
+    return replace(
+        clip,
+        contacts=contacts,
+        meta={
+            **clip.meta,
+            "contacts": "kinematic estimate",
+            "contact_rule": {
+                "floor_m": float(floor),
+                "clearance_m": clearance,
+                "vertical_m_s": vertical_speed,
+                "min_s": min_seconds,
+            },
+        },
+    )
+
+
+def support_metrics(clip, pos, floor=0.0):
+    slide, heights, floating, path = [], [], [], []
+    result = {"support_markers": list(clip.contacts)}
+    for name, mask in clip.contacts.items():
+        point = pos[:, clip.rig.index(name)]
+        height = point[:, 1] - floor
+        heights.extend(height)
+        floating.extend(np.maximum(0, height[mask]))
+        steps = norm(np.diff(point[:, [0, 2]], axis=0))
+        slide.extend(steps[mask[:-1] & mask[1:]] * clip.fps)
+        for a, b in runs(mask):
+            if b - a >= 2:
+                path.append(steps[a : b - 1].sum())
+    result.update(
+        support_pairs=len(slide),
+        stances=len(path),
+        slide_mean_m_s=_stat(np.mean, slide),
+        slide_p95_m_s=_p95(slide),
+        stance_path_max_m=_stat(np.max, path),
+        penetration_max_m=_stat(np.max, np.maximum(0, -np.asarray(heights))),
+        float_mean_m=_stat(np.mean, floating),
+        float_max_m=_stat(np.max, floating),
+        support_fraction=float(np.mean(list(clip.contacts.values()))) if clip.contacts else None,
+    )
+    return result
+
+
+def quality(clip, *, floor=0.0):
+    p, _ = clip.fk()
+    r = clip.rig
+    errors = []
+    for j in range(1, len(r)):
+        errors.extend(abs(norm(p[:, j] - p[:, r.parents[j]]) - norm(r.offsets[j])))
+    delta = mul(inv(clip.local[:-1]), clip.local[1:])
+    degrees = np.rad2deg(angle(delta))
+    peak = np.unravel_index(np.argmax(degrees), degrees.shape) if len(degrees) else None
+    root_steps = norm(np.diff(p[:, 0, [0, 2]], axis=0))
+    speed = root_steps * clip.fps
+    k = max(1, round(clip.fps * 0.25))
+    acc = norm(np.diff(p[:, 0], n=2, axis=0)) * clip.fps**2
+    # q_i^-1 q_{i+1} in joint-local coordinates, invariant to quaternion double cover.
+    d2 = angle(mul(inv(delta[:-1]), delta[1:])) * clip.fps**2
+    return dict(
+        frames=len(clip),
+        fps=clip.fps,
+        duration_s=clip.duration,
+        rest_length_error_max_m=_stat(np.max, errors),
+        angle_step_max_deg=_stat(np.max, degrees),
+        angular_peak_deg_s=_stat(np.max, degrees * clip.fps),
+        angular_p95_deg_s=_p95(degrees * clip.fps),
+        angular_accel_peak_deg_s2=_stat(np.max, np.rad2deg(d2)),
+        peak_joint=r.names[peak[1]] if peak else None,
+        peak_frame=int(peak[0]) + 1 if peak else None,
+        root_planar_path_m=float(root_steps.sum()),
+        root_speed_peak_m_s=_stat(np.max, speed),
+        root_start_m_s=_stat(np.mean, speed[:k]),
+        root_end_m_s=_stat(np.mean, speed[-k:]),
+        root_accel_peak_m_s2=_stat(np.max, acc),
+        root_y_range_m=float(np.ptp(p[:, 0, 1])),
+        **support_metrics(clip, p, floor),
+    )
+
+
+def seam(clip, index):
+    """Compare the adjacent samples index-1 and index, plus velocity change if available."""
+    if not 0 < index < len(clip):
+        raise ValueError("seam index outside clip")
+    xyz, _ = clip.fk()
+    d = xyz[index] - xyz[index - 1]
+    ang = angle(mul(inv(clip.local[index - 1]), clip.local[index]))
+    dv = norm(d - xyz[index - 1] + xyz[index - 2]) * clip.fps if index >= 2 else []
+    return {
+        "max_joint_step_m": float(norm(d).max()),
+        "max_rotation_step_deg": float(np.rad2deg(ang.max())),
+        "max_velocity_change_m_s": _stat(np.max, dv),
+    }
+
+
+def flexion(pos, a, b, c):
+    """Angle between consecutive links, 0 for straight. Undefined for zero length."""
+    u, v = pos[:, b] - pos[:, a], pos[:, c] - pos[:, b]
+    if np.any(norm(u) * norm(v) < 1e-10):
+        raise ValueError("flexion requires nonzero bones")
+    return np.rad2deg(np.arctan2(norm(np.cross(u, v)), (u * v).sum(-1)))
+
+
+def human_features(clip, floor=0.0):
+    """Features for adapters with the MotionBuilder-style labels used in our study."""
+    if len(clip) < 2:
+        raise ValueError("need at least two samples for human features")
+    r = clip.rig
+    pos, world = clip.fk()
+
+    def point(name):
+        return pos[:, r.index(name)]
+
+    tracked = [
+        r.index(k)
+        for k in ["Hips", "Neck", "Head"]
+        + [
+            side + joint
+            for side in ("Left", "Right")
+            for joint in ("Arm", "ForeArm", "Hand", "UpLeg", "Leg", "Foot", "ToeBase")
+        ]
+    ]
+    q = world[:, tracked]
+    movement = np.rad2deg(angle(mul(inv(q[:-1]), q[1:])))
+    knees = np.concatenate(
+        [
+            flexion(pos, *[r.index(side + k) for k in ("UpLeg", "Leg", "Foot")])
+            for side in ("Left", "Right")
+        ]
+    )
+    hands = np.stack([point(s + "Hand") for s in ("Left", "Right")], axis=1)
+    gap = norm(hands[:, 1] - hands[:, 0])
+    head = rotate(world[:, r.index("Head")], [0, 0, 1])
+    shoulder = point("LeftArm") - point("RightArm")
+    trunk = point("Neck") - clip.root
+    lean = np.rad2deg(np.arctan2(norm(trunk[:, [0, 2]]), trunk[:, 1]))
+
+    def yaw_stats(x, z):
+        yaw = np.unwrap(np.arctan2(x, z))
+        yaw = gaussian_filter1d(yaw, max(0.5, 0.04 * clip.fps))
+        return float(np.rad2deg(np.ptp(yaw))), float(np.argmax(abs(np.gradient(yaw))) / clip.fps)
+
+    head_range, head_t = yaw_stats(head[:, 0], head[:, 2])
+    shoulder_range, shoulder_t = yaw_stats(-shoulder[:, 2], shoulder[:, 0])
+    y = clip.root[:, 1]
+    # Longest unsupported interval; report candidate events, not force plate contacts.
+    air = runs(~np.any(list(clip.contacts.values()), axis=0)) if clip.contacts else []
+    flight = [(a, b) for a, b in air if a and b < len(clip)]
+    takeoff = landing = dip = settle = None
+    flight_s = 0.0
+    if flight:
+        a, b = max(flight, key=lambda w: w[1] - w[0])
+        flight_s = float((b - a) / clip.fps)
+        takeoff, landing = float(a / clip.fps), float(b / clip.fps)
+        dip = float(y[0] - min(y[:a]))
+        settle = float(y[b] - min(y[b : b + max(1, round(0.4 * clip.fps))]))
+    k = max(1, round(clip.fps * 0.25))
+    return dict(
+        body_world_step_max_deg=float(movement.max()),
+        body_world_peak_deg_s=float(movement.max() * clip.fps),
+        knee_max_deg=float(knees.max()),
+        knee_p50_deg=float(np.median(knees)),
+        trunk_tilt_p95_deg=_p95(lean),
+        head_yaw_span_deg=head_range,
+        shoulder_yaw_span_deg=shoulder_range,
+        head_peak_s=head_t,
+        shoulder_peak_s=shoulder_t,
+        wrist_min_m=float(hands[:, :, 1].min() - floor),
+        hand_gap_sd_m=float(gap.std()),
+        root_low_s=float(y.argmin() / clip.fps),
+        root_peak_s=float(y.argmax() / clip.fps),
+        root_recovery_m=float(y[-k:].mean() - y.min()),
+        unsupported_longest_s=flight_s,
+        takeoff_candidate_s=takeoff,
+        landing_candidate_s=landing,
+        pre_dip_m=dip,
+        post_contact_drop_m=settle,
+    )
