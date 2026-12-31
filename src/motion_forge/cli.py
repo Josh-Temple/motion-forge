@@ -8,6 +8,7 @@ from pathlib import Path
 
 from .authoring import ACTIONS, SUPPORTS, Tuning, generate
 from .catalog import search
+from .composition import compose
 from .contacts import agreement, episodes
 from .gait import gait
 from .joining import checked_match, joined
@@ -15,6 +16,7 @@ from .kinematics import Limb, aim, plant, solve_two_bone
 from .metrics import braking, human_features, infer_contacts, quality, seam, transition
 from .model import load, load_rig, save
 from .multiped import example
+from .recipe import parse as parse_plan
 from .refine import refine
 from .render import VIEWS, timed_board, video
 from .rigging import mirror, normalize, retarget
@@ -121,7 +123,31 @@ def _run(args):
         if args.kind != "procedural":
             result["measured"] = search(" ".join(args.query))
         return _output(result)
-    if op == "generate":
+    if op == "plan":
+        return _output(
+            parse_plan(
+                args.text, fps=args.fps, overlap_s="auto" if args.overlap is None else args.overlap
+            ),
+            args.output,
+        )
+    if op == "compose":
+        paths = [Path(x) for x in (args.plan, args.output, args.audit) if x]
+        for i, path in enumerate(paths):
+            if any(
+                path.resolve() == other.resolve()
+                or (path.exists() and other.exists() and path.samefile(other))
+                for other in paths[:i]
+            ):
+                raise ValueError("plan, motion output and audit need distinct paths")
+        if args.plan:
+            plan = json.loads(Path(args.plan).read_text(encoding="utf-8-sig"))
+        else:
+            plan = parse_plan(args.text)
+        c, audit = compose(plan)
+        if args.require_clean and audit["warnings"]:
+            _output(audit, args.audit)
+            raise ValueError("composition has warnings, motion was not written")
+    elif op == "generate":
         if args.action in DEMOS:
             if args.tuning:
                 raise ValueError("tuning applies to the mannequin only")
@@ -275,7 +301,7 @@ def _run(args):
         order=args.order,
         basis=Z_UP if args.output_z_up else None,
     )
-    if op in ("refine", "swing"):
+    if op in ("refine", "swing", "compose"):
         _output(audit, args.audit)
 
 
@@ -286,6 +312,8 @@ def parser():
         ("search", "search offline measured metadata and procedural scores"),
         ("inspect", "read the rig and provenance"),
         ("generate", "author a motion without any measured data"),
+        ("plan", "parse short Japanese instructions or action IDs into a motion plan"),
+        ("compose", "generate an ordered plan, compare crossfades, and audit the result"),
         ("convert", "convert BVH / Motion Forge JSON"),
         (
             "edit",
@@ -307,7 +335,23 @@ def parser():
             s.add_argument("query", nargs="*")
             s.add_argument("--kind", choices=["all", "measured", "procedural"], default="all")
             continue
-        if name == "generate":
+        if name == "plan":
+            s.add_argument("text", help="Example: 歩いて止まる → 0.5秒静止 → 振り向く")
+            s.add_argument("--fps", type=int, default=60)
+            s.add_argument("--overlap", type=_finite, default=None, help="fixed overlap in seconds")
+            s.add_argument("-o", "--output", help="write plan JSON, default stdout")
+            continue
+        if name == "compose":
+            source = s.add_mutually_exclusive_group(required=True)
+            source.add_argument("--plan", help="read a motion-forge-plan/1 JSON file")
+            source.add_argument("--text", help="plan and compose with defaults in one step")
+            s.add_argument("--audit", help="write decisions as JSON, default stdout")
+            s.add_argument(
+                "--require-clean",
+                action="store_true",
+                help="emit the audit but skip motion output if there are warnings",
+            )
+        elif name == "generate":
             s.add_argument("action", choices=list(ACTIONS) + list(DEMOS))
             s.add_argument(
                 "--leg-lags",

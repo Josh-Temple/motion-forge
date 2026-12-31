@@ -1,0 +1,194 @@
+"""Assemble a validated plan, measure actual joins, and preserve a decision trail."""
+
+import numpy as np
+
+from .authoring import SUPPORTS, Tuning, generate
+from .joining import assess_join, joined, rejection_reasons, source_peaks, transition_warnings
+from .metrics import norm, quality, transition
+from .recipe import validate
+from .rigging import mirror
+from .rotation import rotate
+from .support import stabilize
+from .timeline import retime, stride
+
+
+def _author(step, fps):
+    c = generate(step["action"], fps=fps, tuning=Tuning(**step["tuning"]))
+    if step["speed"] != 1:
+        c = retime(c, speed=step["speed"])
+    if step["stride"] != 1:
+        c = stride(c, step["stride"])
+    if step["mirror"]:
+        pairs = [(k, "Right" + k[4:]) for k in c.rig.names if k.startswith("Left")]
+        c = mirror(c, pairs)
+    if step["speed"] != 1 or step["stride"] != 1:
+        c = stabilize(c, SUPPORTS, preserve_swing=True)
+    if step["hold_s"] and not all(track[-1] for track in c.contacts.values()):
+        raise ValueError(f"{step['action']}: 両足が接地する終端に限り静止できます")
+    return c
+
+
+def _heading(c):
+    # These plans use the authored mannequin, whose root rest rotation is identity.
+    v = rotate(c.local[-1, 0], [0, 0, 1])
+    if np.hypot(v[0], v[2]) < 1e-6:
+        raise ValueError("no horizontal heading at the join")
+    return float(np.arctan2(v[0], v[2]))
+
+
+def _select(c, indices, operation):
+    return c.edited(
+        operation,
+        local=c.local[indices],
+        translations=c.translations[indices],
+        contacts={k: v[indices] for k, v in c.contacts.items()},
+    )
+
+
+def _append_still(c, count):
+    if not count:
+        return c
+    frames = np.minimum(np.arange(len(c) + count), len(c) - 1)
+    return _select(c, frames, f"hold {count} samples")
+
+
+def _lock_stills(c, stills):
+    # The reach solver can lower a stance even outside the overlap. Freeze at the
+    # corrected departure pose and recompute all earlier boundaries after each join.
+    if not stills:
+        return c
+    frames = np.arange(len(c))
+    for first, last in stills:
+        frames[first:last] = last
+    return _select(c, frames, "lock requested stills")
+
+
+def _sizes(a, b, fps, requested):
+    limit = min(len(a), len(b)) // 3
+    if requested != "auto":
+        n = round(fps * requested)
+        if n > limit:
+            raise ValueError(f"overlap too long for these steps (maximum {limit} samples)")
+        return [n]
+    sizes = [min(limit, round(fps * x)) for x in (0.3, 0.2, 0.4, 0.5, 0.6)]
+    if min(sizes) < 3:
+        raise ValueError("too few frames to join these steps")
+    return list(dict.fromkeys(sizes))
+
+
+def _options(prefix, a, b, sizes, stills, hold):
+    yaw = _heading(prefix)
+    limits = source_peaks(a, b)
+    candidates, records = [], []
+    for n in sizes:
+        # A hold ends precisely at the first frame of the blend. Its duration
+        # therefore does not shrink when different overlap lengths are tried.
+        left = _append_still(prefix, hold + n - 1) if hold else prefix
+        start, stop = len(left) - n, len(left)
+        out = joined(left, b, n / prefix.fps, yaw=yaw, supports=SUPPORTS)
+        out = _lock_stills(out, stills)
+        result = assess_join(out, start, stop, supports=SUPPORTS)
+        warnings = transition_warnings(result, limits)
+        reasons = rejection_reasons(records[0]["metrics"], result) + warnings if records else []
+        candidates.append(out)
+        records.append(dict(overlap_frames=n, metrics=result, warnings=warnings, rejected=reasons))
+    chosen = min(
+        (i for i, r in enumerate(records) if not r["rejected"]),
+        key=lambda i: records[i]["metrics"]["local"]["velocity_change_max_m_s"],
+    )
+    return candidates[chosen], dict(
+        yaw_rad=yaw,
+        source_peaks=limits,
+        selected=chosen,
+        changed=bool(chosen),
+        trials=records,
+    )
+
+
+def _assemble(plan, clips):
+    fps = plan["fps"]
+    steps = plan["steps"]
+    stills, decisions = [], []
+    segments = [dict(action=steps[0]["action"], start=0, stop=len(clips[0]))]
+    out = clips[0]
+    for i, other in enumerate(clips[1:]):
+        hold = round(fps * steps[i]["hold_s"])
+        if hold:
+            stills.append((len(out) - 1, len(out) - 1 + hold))
+        sizes = _sizes(clips[i], other, fps, plan["overlap_s"])
+        out, record = _options(out, clips[i], other, sizes, stills, hold)
+        decisions.append(record)
+        segments.append(
+            dict(action=steps[i + 1]["action"], start=len(out) - len(other), stop=len(out))
+        )
+    hold = round(fps * steps[-1]["hold_s"])
+    if hold:
+        stills.append((len(out) - 1, len(out) - 1 + hold))
+        out = _append_still(out, hold)
+
+    warnings = []
+    for i, record in enumerate(decisions):
+        first = record["trials"][record["selected"]]["metrics"]["local"]
+        final = transition(out, first["start"], first["stop"])
+        record["final"] = final
+        problems = transition_warnings({"local": final}, record["source_peaks"])
+        if not final["support_pairs"]:
+            problems.append("no_support_pairs")
+        elif final["slide_mean_m_s"] > 1e-5:
+            problems.append("support_slip")
+        if final["float_max_m"] is not None and final["float_max_m"] > 1e-4:
+            problems.append("support_float")
+        record["final_warnings"] = problems
+        warnings.extend(f"join {i + 1}: {warning}" for warning in problems)
+    xyz = out.fk()[0]
+    pauses = []
+    for first, last in stills:
+        drift = float(norm(xyz[first : last + 1] - xyz[first]).max())
+        if drift > 1e-9 or not all(v[first : last + 1].all() for v in out.contacts.values()):
+            raise ValueError("failed to retain the requested still and both support masks")
+        pauses.append(
+            dict(start=first, stop=last + 1, seconds=(last - first) / fps, max_drift_m=drift)
+        )
+
+    markers = [out.rig.index(k) for s in SUPPORTS for k in (s.marker, *s.sole)]
+    penetration = float(max(0, -xyz[:, markers, 1].min()))
+    if penetration > 1e-4:
+        warnings.append("sole_penetration")
+    if any(step["action"] == "carry" for step in steps) and len(steps) > 1:
+        warnings.append("no_prop_constraint_across_actions")
+    measurements = quality(out)
+    if measurements["slide_mean_m_s"] is not None and measurements["slide_mean_m_s"] > 1e-5:
+        warnings.append("support_slip")
+    summary = dict(
+        plan=plan,
+        segments=segments,
+        stills=pauses,
+        joins=[
+            dict(start=d["final"]["start"], stop=d["final"]["stop"], yaw_rad=d["yaw_rad"])
+            for d in decisions
+        ],
+        warnings=warnings,
+    )
+    out = out.edited(
+        "assemble motion plan",
+        meta={
+            **out.meta,
+            "sequence": summary,
+            "contacts": "authored support masks, nearest blend contributor",
+        },
+    )
+    audit = dict(
+        version="motion-forge-audit/1",
+        **summary,
+        decisions=decisions,
+        quality=measurements,
+        sole_penetration_max_m=penetration,
+    )
+    return out, audit
+
+
+def compose(plan):
+    """Return the authored clip and an audit. Nothing is downloaded or written."""
+    plan = validate(plan)
+    clips = [_author(step, plan["fps"]) for step in plan["steps"]]
+    return _assemble(plan, clips)

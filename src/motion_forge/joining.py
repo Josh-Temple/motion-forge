@@ -20,7 +20,12 @@ def joined(a, b, seconds, *, yaw=0.0, floor=0.0, supports=()):
 
 def _after(a, b, seconds, yaw, floor, supports):
     out = joined(a, b, seconds, yaw=yaw, floor=floor, supports=supports)
-    local = transition(out, len(a) - round(seconds * out.fps), len(a), floor=floor)
+    return assess_join(out, len(a) - round(seconds * out.fps), len(a), floor, supports)
+
+
+def assess_join(out, start, stop, floor=0.0, supports=()):
+    """Compare a specific overlap and the global peaks after actual stabilization."""
+    local = transition(out, start, stop, floor=floor)
     baseline = quality(out, floor=floor)
     xyz = out.fk()[0]
     dv = norm(np.diff(xyz, n=2, axis=0)) * out.fps
@@ -40,7 +45,7 @@ def _after(a, b, seconds, yaw, floor, supports):
     )
 
 
-def _reasons(base, proposed):
+def rejection_reasons(base, proposed):
     rejected = []
     for tag, keys in (
         ("local", ("angle_step_max_deg", "root_accel_peak_m_s2")),
@@ -70,7 +75,7 @@ def _reasons(base, proposed):
 _PEAK_KEYS = ("velocity_change_max_m_s", "angle_step_max_deg", "root_accel_peak_m_s2")
 
 
-def _source_peaks(a, b):
+def source_peaks(a, b):
     inputs = [transition(c, 0, len(c)) for c in (a, b)]
     return {
         key: max(row[key] for row in inputs)
@@ -80,7 +85,7 @@ def _source_peaks(a, b):
     }
 
 
-def _warnings(after, source_peaks):
+def transition_warnings(after, source_peaks):
     region = after["local"]
     issues = []
     if region["stop"] - region["start"] < 3:
@@ -108,14 +113,14 @@ def checked_match(
     plan = match_overlap(a, b, seconds, head=head, tail=tail, yaw=yaw, joints=joints)
     x, y = plan["tail_frames"], plan["head_frames"]
     base = _after(a, b, seconds, yaw, floor, supports)
-    peaks = _source_peaks(a, b)
-    base_warnings = _warnings(base, peaks)
+    peaks = source_peaks(a, b)
+    base_warnings = transition_warnings(base, peaks)
     other = None
     rejected = []
     status = "no_trim"
     if x or y:
         other = _after(a.crop(0, len(a) - x), b.crop(y, len(b)), seconds, yaw, floor, supports)
-        rejected = _reasons(base, other) + _warnings(other, peaks)
+        rejected = rejection_reasons(base, other) + transition_warnings(other, peaks)
         if a.contacts.keys() != b.contacts.keys():
             rejected.append("different_contact_markers")
         status = "keep_full" if rejected else "suggest_trim"
