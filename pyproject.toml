@@ -12,12 +12,13 @@ dependencies = ["numpy>=1.26", "scipy>=1.13", "Pillow>=10"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.8", "jsonschema>=4.21"]
+viewer-test = ["playwright>=1.49"]
 
 [project.scripts]
 motion-forge = "motion_forge.cli:main"
 
 [tool.pytest.ini_options]
-pythonpath = ["src"]
+pythonpath = ["src", "."]
 testpaths = ["tests"]
 
 [tool.ruff]

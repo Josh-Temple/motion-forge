@@ -1,0 +1,120 @@
+"""Build a minimal JS index, optionally package one portable HTML outside the repository."""
+
+import argparse
+import base64
+import csv
+import json
+from pathlib import Path
+
+from motion_forge.authoring import ACTIONS
+
+NOTES = {
+    "walk_stop": (
+        "最後の一歩と腕の収まり",
+        "支持脚へ腰を寄せる演出を加え、停止後も腕を小さく振り戻す。",
+    ),
+    "run_brake": (
+        "速い足運びから短い制動歩へ",
+        "初期の踵の跳ね上がりを抑え、足の減速から少し遅れて肘を伸ばす。",
+    ),
+    "jump_land": (
+        "沈み込み・滞空・着地",
+        "足先を支点にして踵を上げる。下降中も腕を前に残し、接地後に膝で沈む。",
+    ),
+    "notice_turn": (
+        "頭、肩、骨盤の順序",
+        "頭を先に向け、足を二度置き直す。実測は探索の一部で、気づきの瞬間は不明。",
+    ),
+    "sit_rise": (
+        "着座の間と、立つ前の前傾",
+        "手を腿に近づけ、上体が前に移ると同時に手を離す。座面は描画しない。",
+    ),
+    "pickup": (
+        "手首の最低点と、膝を伸ばす時刻",
+        "深くしゃがみ、仮の把持位置で両手をそろえる。床上の小物を指でつまむ動作は含まない。",
+    ),
+    "carry": (
+        "肩の揺れと両手の間隔",
+        "歩行中も前腕が水平に近くなるように手の目標を置く。荷物の形や重さは未設定。",
+    ),
+    "sidestep": (
+        "横への踏み出しと進行方向の変化",
+        "顔と胸の向きに時間差をつけた。向き直りの軸足には判別しにくい区間が残る。",
+    ),
+    "stumble": (
+        "上体が先に出る瞬間と回復の一歩",
+        "足の送りを一時止め、腕を非対称に出す。後ろ足が残りすぎないよう離地を早めた。",
+    ),
+    "weary": (
+        "肩の落ち方と小さな腕振り",
+        "揺れを残して頭の向きを下げる。実測は悲しげな演技で、実際の疲労は不明。",
+    ),
+}
+
+
+def read(name):
+    with Path(f"reports/{name}.csv").open(encoding="utf-8", newline="") as f:
+        return list(csv.DictReader(f))
+
+
+def build():
+    references = {r["action"]: r for r in read("measured") if r["role"] == "reference"}
+    authored = {(r["action"], r["stage"]): r for r in read("authored")}
+    data = []
+    for key, (duration, label) in ACTIONS.items():
+        ref = references[key]
+        comparison = [ref, authored[key, "block"], authored[key, "final"]]
+        stats = [
+            [
+                round(float(r[m]), 5)
+                for m in (
+                    "root_planar_path_m",
+                    "root_y_range_m",
+                    "knee_max_deg",
+                    "body_world_peak_deg_s",
+                    "inferred_slide_m_s" if "inferred_slide_m_s" in r else "slide_mean_m_s",
+                )
+            ]
+            for r in comparison
+        ]
+        data.append(
+            dict(
+                id=key,
+                name=label,
+                seconds=duration,
+                take=ref["take"],
+                first=int(ref["first"]),
+                last=int(ref["last"]),
+                stats=stats,
+                notes=NOTES[key],
+            )
+        )
+    return data
+
+
+def package(path=None):
+    data = build()
+    script = "const studies=" + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n"
+    out = Path("viewer")
+    (out / "data.js").write_text(script, encoding="utf-8")
+    if path:
+        if path.resolve().is_relative_to(Path.cwd().resolve()):
+            raise ValueError("choose an output outside the checkout")
+        media = {
+            r["id"]: "data:video/mp4;base64,"
+            + base64.b64encode((out / "media" / (r["id"] + ".mp4")).read_bytes()).decode("ascii")
+            for r in data
+        }
+        html = (out / "index.html").read_text(encoding="utf-8")
+        html = html.replace(
+            '<script src="data.js"></script>',
+            "<script>" + script + "window.clips=" + json.dumps(media) + ";</script>",
+        )
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(html, encoding="utf-8")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--portable", type=Path)
+    package(parser.parse_args().portable)
