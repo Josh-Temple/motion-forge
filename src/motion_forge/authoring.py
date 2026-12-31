@@ -130,7 +130,18 @@ class Score:
             heading = heading + (yaw - heading) * w
             height += h * arc
             if self.detailed:
-                angle += min(49, h * 190) * arc * np.cos(phase * np.pi * 0.86)
+                angle += min(37, h * 144) * arc * (1 - smooth((phase - 0.34) / 0.55))
+                if (
+                    self.action in ("walk_stop", "run_brake", "carry", "weary", "stumble")
+                    and h > 0.045
+                ):
+                    preload = min(0.14, a - last)
+                    if preload > 0:
+                        angle += (
+                            min(31, h * 174)
+                            * smooth((t - a + preload) / preload)
+                            * (1 - smooth(phase / 0.47))
+                        )
             touching &= (t <= a) | (t >= b)
             last = b
         self.feet[sign] = Foot(
@@ -329,10 +340,10 @@ class Score:
                 (2.48, 0.018),
                 (3.2, 0.01),
             )
-            self.y = 1.035 - 0.47 * depth
+            self.y = 1.035 - 0.562 * depth
             self.z = -0.174 * depth
             self.pitch = curve(
-                t, (0, 3), (0.37, 16), (0.94, 50), (1.24, 49), (1.95, 10), (2.2, 2), (3.2, 4)
+                t, (0, 3), (0.37, 16), (0.94, 62), (1.24, 60), (1.95, 10), (2.2, 2), (3.2, 4)
             )
             self.nod = (
                 curve(t, (0, 1), (0.33, 26), (1.08, 11), (1.63, -5), (2.35, 14), (3.2, 8))
@@ -349,8 +360,8 @@ class Score:
                         (0, 0.91),
                         (0.31, 0.89),
                         (0.74, 0.54),
-                        (1.053, 0.223),
-                        (1.245, 0.223),
+                        (1.053, 0.275),
+                        (1.245, 0.275),
                         (2.07, 1.104),
                         (2.31, 1.156),
                         (2.57, 1.112),
@@ -360,8 +371,8 @@ class Score:
                         t,
                         (0, 0.064),
                         (0.45, 0.274),
-                        (1.09, 0.36),
-                        (1.4, 0.36),
+                        (1.09, 0.327),
+                        (1.4, 0.327),
                         (2.4, 0.397),
                         (3.2, 0.395),
                     ),
@@ -488,7 +499,7 @@ class Score:
             (HIP, 0, 2),
             [
                 (0.19, 0.57, 0.095, 0.465, 2, 0.105),
-                (0.978, 1.375, 0.214, 1.552, 6, 0.182),
+                (0.978, 1.284, 0.195, 1.493, 6, 0.182),
                 (1.794, 2.156, 0.112, 2.246, 4, 0.101),
             ],
         )
@@ -497,8 +508,8 @@ class Score:
             (-HIP, -0.113, -4),
             [
                 (0.66, 0.859, -0.087, 0.594, -6, 0.062),
-                (0.92, 1.035, -0.104, 0.752, -9, 0.031),
-                (1.454, 1.733, -0.069, 1.883, -5, 0.153),
+                (0.92, 1.035, -0.104, 0.826, -9, 0.031),
+                (1.31, 1.733, -0.069, 1.883, -5, 0.153),
             ],
         )
         self.z = curve(
@@ -578,9 +589,14 @@ class Score:
         c = Clip.still(rig, len(self.t), fps)
         c.translations[:, 0] = xyz(self.x, self.y, self.z)
         # Compose pelvis, spine, thorax and gaze from absolute target attitudes.
-        pelvis = orientation(self.yaw, 0.26 * self.pitch, -0.5 * self.roll)
+        hip_share = (
+            0.49 if self.detailed and self.action in ("pickup", "sit_rise", "stumble") else 0.26
+        )
+        pelvis = orientation(self.yaw, hip_share * self.pitch, -0.5 * self.roll)
         chest = orientation(self.yaw + self.twist, self.pitch, self.roll)
-        spine = orientation(self.yaw + 0.42 * self.twist, 0.64 * self.pitch, 0.32 * self.roll)
+        spine = orientation(
+            self.yaw + 0.42 * self.twist, (0.5 + 0.5 * hip_share) * self.pitch, 0.32 * self.roll
+        )
         neck = orientation(
             self.yaw + self.twist + 0.44 * self.head_yaw,
             self.pitch + 0.46 * self.nod,
@@ -613,13 +629,20 @@ class Score:
                 c, limb, foot.position, pole=pole, tip_world=orientation(foot.yaw, foot.pitch)
             )
             c.local = ik.local
+            c.local[:, rig.index(side + "ToeBase")] = orientation(0, -np.maximum(foot.pitch, 0))
             c.contacts[side + "ToeBase"] = foot.contact
             if sign in self.hands:
                 arm = Limb(side + "Arm", side + "ForeArm", side + "Hand")
+                shoulder = c.fk()[0][:, rig.index(arm.base)]
+                desired = self.hands[sign] - shoulder
+                length = np.linalg.norm(desired, axis=-1, keepdims=True)
+                # Soft reach over the last few cm instead of snapping a straight elbow.
+                distance = length - 0.014 * np.logaddexp(0, (length - 0.566) / 0.014)
+                goal = shoulder + desired * (distance / length)
                 ik = solve_two_bone(
                     c,
                     arm,
-                    self.hands[sign],
+                    goal,
                     pole=[0.48 * sign, -1, -0.67],
                     tip_world=orientation(0, -90),
                 )
@@ -636,7 +659,7 @@ class Score:
         for sign, foot in self.feet.items():
             # Keep even the toe end above ground. A pitch arc on swings is relative
             # to the rotating toe/heel support, so the heel can rise before toe-off.
-            pivot = xyz(0, -ANKLE, np.where(foot.pitch > 0, 0.21, -0.065))
+            pivot = xyz(0, -ANKLE, np.where(foot.pitch > 0, 0.155, -0.065))
             base = orientation(foot.yaw)
             q = orientation(foot.yaw, foot.pitch)
             foot.position += rotate(base, pivot) - rotate(q, pivot)
@@ -646,7 +669,17 @@ class Score:
             reach = np.sqrt(np.maximum(0.885**2 - radial, 0))
             cap = np.minimum(cap, foot.position[:, 1] + reach - h[..., 1])
         # Smooth downward corrections only, preserving the original arc where feasible.
-        c.translations[:, 0, 1] = np.minimum(cap, gaussian_filter1d(cap, max(0.5, 0.029 * fps)))
+        if self.action == "jump_land":
+            c.translations[:, 0, 1] = cap
+            return
+        # For each violating sample, lower a neighbourhood with a Gaussian bell.
+        # The centre is corrected exactly and no other sample is raised.
+        radius = 0.052 if self.action == "run_brake" else 0.063
+        y = gaussian_filter1d(cap, max(0.5, radius * fps), mode="nearest")
+        for j in np.argsort(cap - y):
+            if y[j] > cap[j]:
+                y -= (y[j] - cap[j]) * pulse(self.t, self.t[j], radius)
+        c.translations[:, 0, 1] = y
 
 
 def generate(action, *, fps=60.0, stage="final"):
