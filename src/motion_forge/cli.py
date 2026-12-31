@@ -1,0 +1,255 @@
+"""Command line interface. Network access is kept outside the installed tools."""
+
+import argparse
+import json
+from dataclasses import replace
+from pathlib import Path
+
+from .authoring import ACTIONS, generate
+from .catalog import search
+from .kinematics import Limb, aim, plant, solve_two_bone
+from .metrics import human_features, infer_contacts, quality, seam
+from .model import load, load_rig, save
+from .multiped import example
+from .render import VIEWS, timed_board, video
+from .rigging import mirror, normalize, retarget
+from .timeline import join, loop, retime, stride
+
+Z_UP = [[1, 0, 0], [0, 0, 1], [0, -1, 0]]
+DEMOS = {"quadruped": (2, "四脚・対角歩容の機構例"), "tripod": (3, "六脚・交互三脚の機構例")}
+
+
+def _source(args, path):
+    return load(path, scale=args.scale, basis=Z_UP if args.z_up else None)
+
+
+def _output(obj, path=None):
+    text = json.dumps(obj, indent=2, ensure_ascii=False, allow_nan=False)
+    if path:
+        Path(path).write_text(text + "\n", encoding="utf-8")
+    else:
+        print(text)
+
+
+def _edits(c, args):
+    if args.speed != 1 or args.ramp_in or args.ramp_out or args.hold or args.resample:
+        c = retime(
+            c,
+            args.speed,
+            fps=args.resample,
+            ramp_in=args.ramp_in,
+            ramp_out=args.ramp_out,
+            hold=args.hold,
+        )
+    if args.stride != 1:
+        c = stride(c, args.stride)
+    if args.mirror:
+        pairs = [
+            (k, "Right" + k[4:])
+            for k in c.rig.names
+            if k.startswith("Left") and "Right" + k[4:] in c.rig.names
+        ]
+        c = mirror(c, pairs)
+    if args.normalize:
+        c = normalize(c, args.normalize, length=args.length)
+    if args.loop:
+        c = loop(c, args.loop)
+    if args.aim:
+        joint, *coords = args.aim
+        c = aim(c, joint, [float(x) for x in coords], max_degrees=args.max_angle)
+    for root, middle, tip, *coords in args.ik or []:
+        c = solve_two_bone(c, Limb(root, middle, tip), [float(x) for x in coords])
+    for root, middle, tip, marker in args.plant or []:
+        if marker not in c.contacts:
+            mask = infer_contacts(c, [marker], args.floor)
+            c = replace(c, contacts={**c.contacts, **mask.contacts}, meta=mask.meta)
+        c = plant(c, Limb(root, middle, tip), marker=marker, floor=args.floor)
+    return c
+
+
+def _run(args):
+    op = args.command
+    if op == "search":
+        result = {}
+        if args.kind != "measured":
+            result["procedural"] = [
+                {"action": k, "label": v[1]}
+                for k, v in {**ACTIONS, **DEMOS}.items()
+                if all(q.casefold() in (k + " " + v[1]).casefold() for q in args.query)
+            ]
+        if args.kind != "procedural":
+            result["measured"] = search(" ".join(args.query))
+        return _output(result)
+    if op == "generate":
+        if args.action in DEMOS:
+            if args.stage != "final":
+                raise ValueError("multiped demos have only a final stage")
+            c = example(DEMOS[args.action][0], fps=args.fps)
+        else:
+            c = generate(args.action, fps=args.fps, stage=args.stage)
+    elif op in ("join", "render"):
+        clips = [_source(args, path) for path in args.inputs]
+        if op == "render":
+            views = tuple(VIEWS) if args.view == "all" else (args.view,)
+            board = timed_board(clips, views, cell=tuple(args.cell), fps=args.fps, human=args.human)
+            return video(board, args.output, fps=args.fps)
+        if len(clips) < 2:
+            raise ValueError("join takes at least two inputs")
+        c = clips[0]
+        for other in clips[1:]:
+            c = join(c, other, args.overlap, yaw=args.yaw)
+    else:
+        if op == "inspect" and args.rig_only:
+            rig = load_rig(args.input, scale=args.scale, basis=Z_UP if args.z_up else None)
+            from .model import SPACE
+
+            return _output(
+                {"version": "motion-forge-rig/1", "space": SPACE, "rig": rig.to_dict()}, args.output
+            )
+        c = _source(args, args.input)
+        if op == "inspect":
+            return _output(
+                dict(
+                    frames=len(c),
+                    fps=c.fps,
+                    rig=c.rig.to_dict(),
+                    contacts=list(c.contacts),
+                    sources=c.sources,
+                    meta=c.meta,
+                ),
+                args.output,
+            )
+        if op == "report":
+            if args.markers:
+                c = infer_contacts(c, args.markers, args.floor)
+            metrics = quality(c, floor=args.floor)
+            if args.human:
+                metrics.update(human_features(c, args.floor))
+            if args.seam:
+                metrics["seams"] = {i: seam(c, i) for i in args.seam}
+            metrics["sources"] = c.sources
+            metrics["contact_method"] = c.meta.get(
+                "contacts", "provided" if c.contacts else "unknown"
+            )
+            return _output(metrics, args.output)
+        if op == "retarget":
+            target = load_rig(
+                args.target, scale=args.target_scale, basis=Z_UP if args.target_z_up else None
+            )
+            mapping = json.loads(Path(args.mapping).read_text(encoding="utf-8"))
+            if not isinstance(mapping, dict):
+                raise ValueError("mapping must be a JSON object")
+            c = retarget(c, target, mapping, scale=args.travel_scale)
+    if op in ("edit", "generate"):
+        c = _edits(c, args)
+    save(
+        c,
+        args.output,
+        scale=args.output_scale,
+        order=args.order,
+        basis=Z_UP if args.output_z_up else None,
+    )
+
+
+def parser():
+    p = argparse.ArgumentParser(prog="motion-forge", description=__doc__)
+    commands = p.add_subparsers(dest="command", required=True)
+    for name, help_text in [
+        ("search", "search offline measured metadata and procedural scores"),
+        ("inspect", "read the rig and provenance"),
+        ("generate", "author a motion without any measured data"),
+        ("convert", "convert BVH / Motion Forge JSON"),
+        ("edit", "retime, stride, reflect, normalize, loop, aim, solve and pin, in that order"),
+        ("retarget", "transfer rest-relative rotations to a target clip's rig"),
+        ("join", "crossfade two or more clips on a common rig"),
+        ("render", "silent MP4, one column per clip with synchronized views"),
+        ("report", "kinematic metrics as JSON; missing contacts give nulls"),
+    ]:
+        s = commands.add_parser(name, help=help_text, description=help_text)
+        if name == "search":
+            s.add_argument("query", nargs="*")
+            s.add_argument("--kind", choices=["all", "measured", "procedural"], default="all")
+            continue
+        if name == "generate":
+            s.add_argument("action", choices=list(ACTIONS) + list(DEMOS))
+            s.add_argument("--stage", choices=["block", "pin", "final"], default="final")
+            s.add_argument("--fps", type=float, default=60.0)
+        else:
+            if name in ("render", "join"):
+                s.add_argument("inputs", nargs="+")
+            else:
+                s.add_argument("input")
+            s.add_argument("--scale", type=float, default=1.0, help="metres per input BVH unit")
+            s.add_argument("--z-up", action="store_true", help="input BVH is Z up, -Y forward")
+        s.add_argument("-o", "--output", required=name not in ("report", "inspect"))
+        if name not in ("inspect", "report", "render"):
+            s.add_argument(
+                "--output-scale", type=float, default=1.0, help="metres per output BVH unit"
+            )
+            s.add_argument("--output-z-up", action="store_true", help="write Z up, -Y forward BVH")
+            s.add_argument("--order", default="ZXY", help="intrinsic BVH Euler order")
+        if name in ("generate", "edit"):
+            s.add_argument("--speed", type=float, default=1.0)
+            s.add_argument("--resample", type=float, help="edited clip fps")
+            s.add_argument("--ramp-in", type=float, default=0.0, help="fraction [0..1]")
+            s.add_argument("--ramp-out", type=float, default=0.0, help="fraction [0..1]")
+            s.add_argument("--hold", type=float, default=0.0, help="end hold in seconds")
+            s.add_argument("--stride", type=float, default=1.0, help="horizontal root multiplier")
+            s.add_argument(
+                "--mirror", action="store_true", help="mirror X and swap Left/Right prefixes"
+            )
+            s.add_argument("--normalize", nargs="+", metavar="JOINT", help="ordered chain to scale")
+            s.add_argument(
+                "--length", type=float, default=1.0, help="target chain length in metres"
+            )
+            s.add_argument("--loop", type=float, help="loop overlap seconds")
+            s.add_argument("--aim", nargs=4, metavar=("JOINT", "X", "Y", "Z"))
+            s.add_argument("--max-angle", type=float, default=45.0, help="aim cap in degrees")
+            s.add_argument(
+                "--ik", nargs=6, action="append", metavar=("BASE", "MID", "TIP", "X", "Y", "Z")
+            )
+            s.add_argument(
+                "--plant", nargs=4, action="append", metavar=("BASE", "MID", "TIP", "MARKER")
+            )
+        if name in ("edit", "generate", "report"):
+            s.add_argument("--floor", type=float, default=0.0)
+        if name == "inspect":
+            s.add_argument("--rig-only", action="store_true", help="read/write a standalone rig")
+        if name == "retarget":
+            s.add_argument("target")
+            s.add_argument("mapping", help="JSON object from source names to target names")
+            s.add_argument("--target-scale", type=float, default=1.0)
+            s.add_argument("--target-z-up", action="store_true")
+            s.add_argument("--travel-scale", type=float, default=1.0)
+        if name == "join":
+            s.add_argument("--overlap", type=float, default=0.3)
+            s.add_argument(
+                "--yaw", type=float, default=0.0, help="turn each incoming clip in radians"
+            )
+        if name in ("report", "render"):
+            s.add_argument("--human", action="store_true", help="requires the study's joint naming")
+        if name == "report":
+            s.add_argument(
+                "--markers", nargs="+", help="replace contacts with inferred marker masks"
+            )
+            s.add_argument("--seam", type=int, nargs="+", help="first sample index after each seam")
+        if name == "render":
+            s.add_argument("--view", choices=["all", *VIEWS], default="all")
+            s.add_argument("--fps", type=int, default=30)
+            s.add_argument(
+                "--cell", type=int, nargs=2, default=[640, 480], metavar=("WIDTH", "HEIGHT")
+            )
+    return p
+
+
+def main(argv=None):
+    p = parser()
+    args = p.parse_args(argv)
+    try:
+        _run(args)
+    except (ValueError, KeyError, TypeError, OSError, RuntimeError) as exc:
+        p.error(str(exc))
+
+
+if __name__ == "__main__":
+    main()

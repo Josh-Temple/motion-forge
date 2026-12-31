@@ -212,3 +212,21 @@ def load(path, **bvh_options):
     if path.suffix.lower() == ".json":
         return Clip.from_dict(json.loads(path.read_text(encoding="utf-8")))
     raise ValueError("input must be .json or .bvh")
+
+
+def load_rig(path, **bvh_options):
+    """Read a standalone rig, or extract the rig from a clip."""
+    path = Path(path)
+    if path.suffix.lower() == ".json":
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        if doc.get("version") == "motion-forge-rig/1":
+            if doc.get("space") != SPACE:
+                raise ValueError("expected canonical coordinates for rig")
+            return Rig(**doc["rig"])
+        return Clip.from_dict(doc).rig
+    return load(path, **bvh_options).rig
+
+
+def save_rig(rig, path):
+    doc = {"version": "motion-forge-rig/1", "space": SPACE, "rig": rig.to_dict()}
+    Path(path).write_text(json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
