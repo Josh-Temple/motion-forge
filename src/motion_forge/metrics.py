@@ -331,6 +331,38 @@ def point_segment_distance(point, a, b):
     return norm(point - a - np.clip(param, 0, 1) * ab)
 
 
+def segment_distance(a, b, c, d):
+    """Shortest distance between 3D segments AB and CD, batched on the leading axes.
+
+    Endpoints cover parallel and degenerate segments. For skew segments there
+    is also an interior candidate when both closest line points lie in bounds.
+    Distances describe centre lines, not the thickness of a limb.
+    """
+    a, b, c, d = np.broadcast_arrays(*(np.asarray(v, float) for v in (a, b, c, d)))
+    if a.ndim < 1 or a.shape[-1] != 3:
+        raise ValueError("expected 3D segment coordinates")
+    ends = np.minimum.reduce(
+        [
+            point_segment_distance(a, c, d),
+            point_segment_distance(b, c, d),
+            point_segment_distance(c, a, b),
+            point_segment_distance(d, a, b),
+        ]
+    )
+    u, v, w = b - a, d - c, c - a
+    normal = np.cross(u, v)
+    squared = np.sum(normal**2, axis=-1)
+
+    def parameter(direction):
+        numerator = np.sum(np.cross(w, direction) * normal, axis=-1)
+        return np.divide(numerator, squared, out=np.zeros_like(squared), where=squared > 0)
+
+    s, t = parameter(v), parameter(u)
+    inside = (squared > 0) & (0 <= s) & (s <= 1) & (0 <= t) & (t <= 1)
+    between = norm(w + t[..., None] * v - s[..., None] * u)
+    return np.where(inside, np.minimum(ends, between), ends)
+
+
 def braking(clip, *, window=0.25, high=2.0, low=0.35, horizon=2.5):
     """Look for a fast interval followed by a disjoint slow one, plus running pose cues.
 
