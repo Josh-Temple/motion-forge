@@ -16,6 +16,7 @@ from .kinematics import Limb, aim, plant, solve_two_bone
 from .metrics import braking, human_features, infer_contacts, quality, seam, transition
 from .model import load, load_rig, save
 from .multiped import example
+from .posture import rotate_window
 from .recipe import parse as parse_plan
 from .refine import refine
 from .render import VIEWS, timed_board, video
@@ -70,6 +71,8 @@ def _masks(c, specs, floor):
 
 
 def _edits(c, args):
+    for joint, axis, degrees, start, peak, stop in args.rotate or []:
+        c = rotate_window(c, joint, axis, float(degrees), int(start), int(peak), int(stop))
     if args.command == "edit" and args.crop:
         c = c.crop(*args.crop)
     if args.speed != 1 or args.ramp_in or args.ramp_out or args.hold or args.resample:
@@ -317,7 +320,7 @@ def parser():
         ("convert", "convert BVH / Motion Forge JSON"),
         (
             "edit",
-            "crop, retime, stride, reflect, normalize, loop, aim, solve and pin, in that order",
+            "rotate, crop, retime, stride, reflect, normalize, loop, aim, solve and pin, in that order",
         ),
         ("refine", "compare six floor repairs and keep input if none meets the limits"),
         (
@@ -395,6 +398,13 @@ def parser():
                 help="keep samples [START, STOP) before editing",
             )
         if name in ("generate", "edit"):
+            s.add_argument(
+                "--rotate",
+                nargs=6,
+                action="append",
+                metavar=("JOINT", "AXIS", "DEG", "START", "PEAK", "STOP"),
+                help="temporary local X/Y/Z rotation on [START, STOP), before other edits; repeatable",
+            )
             s.add_argument("--speed", type=_finite, default=1.0)
             s.add_argument("--resample", type=_finite, help="edited clip fps")
             s.add_argument("--ramp-in", type=_finite, default=0.0, help="fraction [0..1]")

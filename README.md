@@ -108,6 +108,7 @@ motion-forge refine .local/short.json --mannequin --audit .local/decision.json -
 motion-forge render .local/short.json .local/fixed.json --human --view all -o .local/repair.mp4
 motion-forge edit .local/walk.json --crop 0 145 --speed 0.9 --ramp-in 0.2 --ramp-out 0.3 --hold 0.25 --mirror -o .local/timed.json
 motion-forge generate weary --tuning '{"weary_swing":6}' -o .local/quiet.json
+motion-forge generate notice_turn --rotate Neck Y 15 31 55 80 -o .local/look.json
 motion-forge report assets/walk_stop.bvh --human --markers LeftToeBase RightToeBase --contact-events -o .local/estimated.json
 ```
 
@@ -116,6 +117,8 @@ motion-forge report assets/walk_stop.bvh --human --markers LeftToeBase RightToeB
 `--stride` はルート水平移動の倍率。接地を保つには再検査が必要。`refine` は最大 6 候補を同じ接地指定で比べ、急な回転、速度変化、変更幅などが許容範囲を超えると元の動作を残す。JSON の status と rejected を読む。[判定規則と限界](research/README.md#自動補正を再現する) を参照。元のマスクがない場合の推定には `--estimate-missing` が必要。
 
 足滑りを調べるときは `--contact-events` で足ごとの支持区間、移動距離、ピークのフレームを出す。`--markers` と一緒に使うと、入力にある計画と推定結果を照合できる。[支持区間の読み方と 720 条件の検査](research/CONTACTS.md) を参照。[別の歩行記録での検証](research/PLATES.md) では、足のマーカーと床反力計を照合し、時刻のずれで推定方法の順位が逆転する条件も確認した。
+
+`--rotate 関節 軸 角度 開始 頂点 終了` は編集前の 0 始まりのコマで指定。上の例は首の局所 Y 軸に対して 31 で 0°、55 で +15°、79 で 0° に戻る。複数回書くと上から順に適用する。支持中の子孫が動く指定は拒否する。支持情報がないときや身体の干渉は別途確認する。[比較実験と制約](research/POSTURE.md)
 
 `--crop` は元の標本番号の半開区間。ランプは動作時間に対する割合、停止保持は秒。生成段階は `--stage block`、`pin`、`final`。視線軸 `--aim`、二節 IK `--ik`、正規化 `--normalize`、ループ `--loop` などは `motion-forge edit --help`、関節可動域は [Python API](src/motion_forge/kinematics.py) を参照。
 
