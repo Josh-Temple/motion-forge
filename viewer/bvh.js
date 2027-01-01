@@ -87,16 +87,27 @@ const BVH = (() => {
 
   // The joint map must preserve topology, bind offsets and channel order. An axial
   // rotation around Y/Z changes sign under x -> -x. Positions transform as vectors.
-  function mirrorChannels(joints, names) {
-    const pair = name => name.replace(/^(Left|Right)/, s => s === "Left" ? "Right" : "Left");
+  function pair(name) {
+    return name.replace(/^(Left|Right)/, s => s === "Left" ? "Right" : "Left");
+  }
+  function mirrorMap(joints, names) {
     const map = joints.map(j => names.get(pair(j.name)));
     if (map[0] !== 0 || !map.some((k, i) => k !== i)) return null;
-    const channels = [];
     for (const [i, j] of joints.entries()) {
       const src = joints[map[i]];
       if (!src || map[map[i]] !== i || src.end !== j.end ||
-          (i && map[j.parent] !== src.parent) || src.channels.join() !== j.channels.join() ||
+          (i && map[j.parent] !== src.parent) ||
           j.offset.some((x, k) => Math.abs(x - src.offset[k] * (k ? 1 : -1)) > 1e-9)) return null;
+    }
+    return map;
+  }
+  function mirrorChannels(joints, names) {
+    const map = mirrorMap(joints, names);
+    if (!map) return null;
+    const channels = [];
+    for (const [i, j] of joints.entries()) {
+      const src = joints[map[i]];
+      if (src.channels.join() !== j.channels.join()) return null;
       j.channels.forEach((c, k) => channels.push({
         from: src.base + k, sign: ["Xposition", "Yrotation", "Zrotation"].includes(c) ? -1 : 1
       }));
@@ -140,12 +151,18 @@ const BVH = (() => {
   }
 
   // Range limits are inclusive source indices. No interpolation or axis conversion.
-  function encode(clip, {first, last, speed, mirror, reverse}) {
+  function interval(clip, {first, last, speed, mirror}) {
     requireValid(Number.isInteger(first) && Number.isInteger(last) && first >= 0 &&
       first <= last && last < clip.rows.length && Number.isFinite(speed) && speed > 0,
       "書き出す範囲と速度を確認してください。");
     const dt = clip.dt / speed;
     requireValid(dt >= 1e-5 && dt <= 60, "コマ間隔が範囲外です。速度を調整してください。");
+    requireValid(!mirror || clip.reflection, "左右対称の Left / Right 骨格が必要です。");
+    return dt;
+  }
+  function encode(clip, edits) {
+    const {first, last, mirror, reverse} = edits;
+    const dt = interval(clip, edits);
     const out = [clip.header, "MOTION", "Frames: " + (last-first+1), "Frame Time: " + dt];
     for (let k = 0; k <= last-first; k++) {
       const row = clip.rows[reverse ? last-k : first+k];
@@ -154,5 +171,5 @@ const BVH = (() => {
     return out.join("\n") + "\n";
   }
 
-  return Object.freeze({maxBytes, decode, fk, reflect, encode});
+  return Object.freeze({maxBytes, decode, fk, reflect, pair, mirrorMap, interval, encode});
 })();

@@ -22,6 +22,7 @@ STATIC = (
     "data.js",
     "player.js",
     "bvh.js",
+    "exchange.js",
     "support.js",
     "stitch.js",
     "studio.js",

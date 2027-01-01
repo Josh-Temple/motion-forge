@@ -7,7 +7,7 @@ motion-forge generate pickup -o pickup.json
 motion-forge edit pickup.json --mirror --speed .9 -o take.bvh
 ```
 
-BVH に書かれない ToeBase 接地・履歴は JSON を生成して利用する。各クリップの最終サンプルは終端時刻を含む。再生成と往復検査は `python -m research.benchmark --assets`。四脚・六脚の簡略機構は `motion-forge generate quadruped` または `tripod` と `-o ファイル名.json` で生成する。物体、衝突、実機制御、力の計算は含まない。商用ライセンスをここで新たに付与しない。
+接地計画が必要な場合は JSON を生成するか、編集画面の同梱素材から「JSONを保存」を選ぶ。後から BVH ファイルを開き直しても接地は復元できない。各クリップの最終サンプルは終端時刻を含む。再生成と往復検査は `python -m research.benchmark --assets`。四脚・六脚の簡略機構は `motion-forge generate quadruped` または `tripod` と `-o ファイル名.json` で生成する。物体、衝突、実機制御、力の計算は含まない。商用ライセンスをここで新たに付与しない。
 
 [sequence.bvh](sequence.bvh) は追加の連続動作。単独動作の生成に加え [Python の合成例](../examples/carry_sequence.py) を実行する。停止時にも拾った物を持ち続けるよう、1 秒から両手首間を +X 方向に 43.2 cm 保つ。物体そのものは含まない。
 

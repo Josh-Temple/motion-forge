@@ -141,6 +141,7 @@ def inline_files(html, root, template):
             html = html.replace(tag, "<style>" + (root / name).read_text("utf-8") + "</style>")
     for name in (
         "bvh.js",
+        "exchange.js",
         "support.js",
         "share.js",
         "stitch.js",

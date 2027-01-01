@@ -104,6 +104,17 @@ def all_pairs(page, folder):
             expected = replay(row, clips)
             actual = load(download(page, "#save", folder))
             worst = max(worst, compare(actual, expected))
+            common = load(download(page, "#save-json", folder))
+            worst = max(worst, compare(common, expected))
+            assert common.sources == expected.sources
+            assert common.contacts.keys() == expected.contacts.keys()
+            for key in expected.contacts:
+                np.testing.assert_array_equal(common.contacts[key], expected.contacts[key])
+            info = common.meta["history"][-1]["join_before_edits"]
+            assert info["overlap_frames"] == int(row["overlap"])
+            assert info["plan"]["steps"] == [{"action": first}, {"action": second}]
+            assert info["plan"]["overlap_s"] == ("auto" if row is chosen else 0.3)
+            assert info["warnings"] == page.evaluate("pair.data.warnings")
             # Compare the displayed joint positions with the actual BVH written by the browser.
             samples = page.evaluate("""() => [0,pair.start,pair.data.at,pair.stop-1,points.length-1]
                 .map(i=>[i,Array.from(points[i])])""")
@@ -112,7 +123,7 @@ def all_pairs(page, folder):
                 np.testing.assert_allclose(flat, coords[n].ravel(), rtol=0, atol=1e-10)
             total += 1
         if i % 18 == 0:
-            print(i, "pairs,", total, "BVHs, worst position delta", worst, flush=True)
+            print(i, "pairs,", total, "BVH + JSON, worst position delta", worst, flush=True)
     assert total == 151 and split == 61
 
 
@@ -240,7 +251,7 @@ def recover(page, url):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--chromium", default=shutil.which("chromium"))
-    parser.add_argument("--all", action="store_true", help="download all 151 distinct BVHs")
+    parser.add_argument("--all", action="store_true", help="download all 151 takes in both formats")
     args = parser.parse_args()
     with TemporaryDirectory() as tmp, sync_playwright() as pw, serve(".") as base:
         folder = Path(tmp)

@@ -2,7 +2,7 @@
 
 骨格を読み込み、動作を作り、編集後の接地・関節・時間の変化を検査する Python ライブラリと CLI。人型の自作 10 動作と連続動作 2 本、四脚・六脚を各 1 本同梱。生成には実測原本や外部 API を必要としない。
 
-[公開版で比較](https://josh-temple.github.io/motion-forge/) · [BVH 編集](https://josh-temple.github.io/motion-forge/studio.html) · [2 動作をつなぐ](https://josh-temple.github.io/motion-forge/studio.html#motion=walk_stop&next=run_brake) · [視認テスト](https://josh-temple.github.io/motion-forge/review.html)
+[公開版で比較](https://josh-temple.github.io/motion-forge/) · [BVH・JSON 編集](https://josh-temple.github.io/motion-forge/studio.html) · [2 動作をつなぐ](https://josh-temple.github.io/motion-forge/studio.html#motion=walk_stop&next=run_brake) · [視認テスト](https://josh-temple.github.io/motion-forge/review.html)
 
 [検証報告](docs/REPORT.md) · [知見と次の実験](docs/KNOWLEDGE.md) · [取得目録・利用条件](docs/SOURCES.md) · [再実行](research/README.md) · [作業記録](docs/LOG.md)
 
@@ -14,16 +14,18 @@
 
 [自作 14 本を一括取得](https://josh-temple.github.io/motion-forge/downloads/motion-forge-assets.zip)（約 3 MB）。Blender や編集画面用の BVH、接地の計画を含む JSON、名前付きの足先を持つ GLB を収録。GLB はメッシュを持たない。用途に合った形式を [収録内容](assets/EXCHANGE.md) で選べる。
 
-**ブラウザで 2 本つなぐ**　[歩いて止まる → 走って減速](https://josh-temple.github.io/motion-forge/studio.html#motion=walk_stop&next=run_brake) を開き、「2案比較」で再生。固定 0.30 秒と自動 0.60 秒の案を同じカメラ・時刻で見比べる。各案の速度差を押すと変化が最大のコマに移動し、関節を橙の点で示す。閉じて採用する案を選び、必要な範囲や速さを変えて「編集したBVHを保存」を押す。単体でも四隅のボタンで拡大できる。
+**ブラウザで 2 本つなぐ**　[歩いて止まる → 走って減速](https://josh-temple.github.io/motion-forge/studio.html#motion=walk_stop&next=run_brake) を開き、「2案比較」で再生。固定 0.30 秒と自動 0.60 秒の案を同じカメラ・時刻で見比べる。各案の速度差を押すと変化が最大のコマに移動し、関節を橙の点で示す。閉じて採用する案を選び、必要な範囲や速さを変えて「BVHを保存」または「JSONを保存」を押す。単体でも四隅のボタンで拡大できる。
 
-対象は同梱の人型 10 動作から異なる 2 本、順番を含めて 90 組。固定案を維持した 29 組は比較ボタンを出さない。「計測と計画」で保存する JSON は編集前の接続を [CLI で作り直すための手順](research/SEQUENCES.md#ブラウザ上での接続と比較)。手元の BVH 同士の接続、[拾う → 運ぶ](https://josh-temple.github.io/motion-forge/studio.html#motion=pickup&next=carry) で手を荷物に固定する処理はブラウザには含まれない。
+対象は同梱の人型 10 動作から異なる 2 本、順番を含めて 90 組。固定案を維持した 29 組は比較ボタンを出さない。「制作計画を保存」で得る `.plan.json` は編集前の接続を [CLI で作り直すための手順](research/SEQUENCES.md#ブラウザ上での接続と比較)。手元のファイル同士の接続、[拾う → 運ぶ](https://josh-temple.github.io/motion-forge/studio.html#motion=pickup&next=carry) で手を荷物に固定する処理はブラウザには含まれない。
 
-オフラインでは ZIP を展開し、[viewer/index.html](viewer/index.html) をブラウザで開く。編集時にローカルの読み込みが制限された場合は「BVHを開く」で assets のファイルを選ぶ。下のコマンドで各画面を単体 HTML にもできる。単体版の各機能は通信不要で、別画面へのリンクとコマ共有は公開版につながる。
+**接地を残して再編集する**　「JSONを保存」は選択範囲と速さ、反転を適用した動作そのものを保存する。後で「編集」→「BVH・JSONを開く」で読み込める。配布 ZIP の `json/` も使える。足先の支持区間と出典、編集履歴を引き継ぐ。手元の BVH を JSON にする場合は元の単位を指定する。接地情報は手元の BVH からは復元できない。[形式と変換の範囲](docs/FORMAT.md#ブラウザでの受け渡し)。
+
+オフラインではソースの ZIP を展開し、[viewer/index.html](viewer/index.html) をブラウザで開く。編集時にローカルの読み込みが制限された場合は「BVH・JSONを開く」で assets のファイルを選ぶ。下のコマンドで各画面を単体 HTML にもできる。単体版の各機能は通信不要で、別画面へのリンクとコマ共有は公開版につながる。
 
 - 左から **R 実測抜粋 / A 自作の粗いキーポーズ補間 / B 自作の改善版**。上から正面・側面・斜め。同一動作内で縮尺とカメラを固定し、実時間で再生。緑は本人の左、頭部の短い棒は向きの目安。
 - スマホでは B の斜めから開始。「A/B 比較」は縦画面で上下に拡大、「3 列」は実測を含めて並べる。「共有」で今の動作・視点・表示・コマ・速度を記録した URL をコピーできる。[走行停止の 17 コマ目を側面から比較](https://josh-temple.github.io/motion-forge/#motion=run_brake&view=side&track=ab&frame=17&rate=0.5)。
 - 計測結果でピーク時刻を押すと近いコマに移動。先に動きを言葉にし、次に数値を見ると視認と測定を分けやすい。スペースで再生・停止、左右キーでコマ送り、Shift と左右キーで前後の動作を選べる。
-- 「B を編集」で同時刻の自作素材を開く。[編集画面](https://josh-temple.github.io/motion-forge/studio.html) は 14 本の自作 BVH と手元の BVH を端末内で処理する。ドラッグで回転、関節グラフで移動。「ここから」「ここまで」、速さ、左右反転、逆再生を設定し、編集結果を新しい BVH に保存。カメラや追従は書き出しに含まれない。[編集上の注意と検査](research/README.md#ブラウザでの編集と配布検査)。
+- 「B を編集」で同時刻の自作素材を開く。[編集画面](https://josh-temple.github.io/motion-forge/studio.html) は 14 本の自作動作と手元の BVH・共通 JSON を端末内で処理する。ドラッグで回転、関節グラフで移動。「ここから」「ここまで」、速さ、左右反転、逆再生を設定し、編集結果を別ファイルに保存。カメラや追従は書き出しに含まれない。[編集上の注意と検査](research/README.md#ブラウザでの編集と配布検査)。
 - 「関節・接地」で調べたい足の色帯を押し、橙の点とグラフで高さや水平速度を追う。「次へ」で支持予定が切り替わるコマに移動。[四脚](https://josh-temple.github.io/motion-forge/studio.html#motion=quadruped&view=top&frame=8) と [六脚](https://josh-temple.github.io/motion-forge/studio.html#motion=tripod&view=top&frame=8) は真上から見られる。同梱素材の設定は「編集リンク」で共有できる。手元のファイルは共有しない。
 - [拾う → 運ぶ → 止まる](viewer/media/sequence.mp4) は自作同士の 2 列比較。8.53 秒の [BVH](assets/sequence.bvh) と [接続・把持の検査](reports/sequence.json) を収録。
 - [振り向いて走り出す](https://josh-temple.github.io/motion-forge/#turn_run) は下記の指示による制作例。2 秒の比較を見たあと、[全体の 314 コマ目](https://josh-temple.github.io/motion-forge/studio.html#motion=turn_run&frame=314) で一歩目を確認できる。

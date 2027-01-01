@@ -85,6 +85,13 @@ def downloads(page, root, url, tmp):
         {"action": "walk_stop"},
         {"action": "run_brake"},
     ]
+    sample = json.loads(download(page, "#save-json", tmp).read_text("utf-8"))
+    record = sample["meta"]["history"][-1]
+    assert record["join_before_edits"]["plan"] == plan
+    assert sample["version"] == "motion-forge/1" and len(sample["contacts"]) == 2
+    assert [a["revision"] for a in record["assets"]] == [
+        page.get_attribute("body", "data-revision")
+    ] * 2
     page.click("#compare")
     ready(page)
     page.check("#mask")

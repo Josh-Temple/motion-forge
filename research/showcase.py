@@ -1,6 +1,7 @@
 """Make the extra authored rig examples, viewer contact timelines, and a fair A/B excerpt."""
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 
@@ -46,7 +47,10 @@ def support_data(clips):
     """Only scheduled contacts get a band. BVH End Sites acquire parent-based names."""
     data = {}
     for key, clip in clips.items():
-        packed = load(Path("assets", key + ".bvh"))
+        if not clip.sources or any(s["kind"] != "procedural" for s in clip.sources):
+            raise ValueError("only authored clips belong in the public support table")
+        path = Path("assets", key + ".bvh")
+        packed = load(path)
         names = {}
         for i, joint in enumerate(clip.rig.names):
             if joint in clip.rig.ends:
@@ -60,6 +64,9 @@ def support_data(clips):
         data[key] = dict(
             frames=len(clip),
             tracks={names[k]: runs(mask).tolist() for k, mask in clip.contacts.items()},
+            aliases={v: k for k, v in names.items() if k != v},
+            sources=clip.sources,
+            sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
         )
     return data
 

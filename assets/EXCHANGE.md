@@ -6,8 +6,8 @@
 
 ## ファイルの選び方
 
-- `bvh/` は Blender の BVH インポーターやブラウザの「BVHを開く」で使う。60 fps、m、Y 上、正面 +Z。Blender のシーンも 60 fps に合わせる。多脚の足先は End Site で、BVH 自体に末端の名前や接地予定は保存されない。
-- `json/` は Python の編集・計測用。骨格、全標本、接地の計画、生成履歴を含む。対応する `clip.schema.json` を同梱。試行例は `motion-forge report json/turn_run.json --human`。接地は作者の指定で、接触センサーの計測値ではない。
+- `bvh/` は Blender の BVH インポーターやブラウザの「BVH・JSONを開く」で使う。60 fps、m、Y 上、正面 +Z。Blender のシーンも 60 fps に合わせる。多脚の足先は End Site で、BVH 自体に末端の名前や接地予定は保存されない。
+- `json/` は ブラウザと Python の編集・計測用。骨格、全標本、接地の計画、生成履歴を含む。対応する `clip.schema.json` を同梱。試行例は `motion-forge report json/turn_run.json --human`。接地は作者の指定で、接触センサーの計測値ではない。
 - `glb/` は glTF 2.0 のアニメーション付きノード階層。メッシュは付かず、形状だけを描くビューアでは見えない。時刻 0 が先頭。Blender 4.3.2 から出力した骨の先に、JSON と同名の End Site を子ノードとして付加した。ボーンの軸や順序は異なるため、関節名とワールド位置で照合する。独自の注釈は `animations[0].extras.motionForge` に置き、`supportRanges` は 0 始まりで終了コマを含まない。読み込み先によっては注釈が失われる。
 - `turn_run.plan.json` と `plan.schema.json` は人型の連続動作の作り方。Motion Forge の CLI で `motion-forge compose --plan turn_run.plan.json -o example.json --audit audit.json` を実行すると、停止、静止、振り向き、走行減速を生成し、接続候補を比較できる。
 - `index.json` にコマ数・FPS・接地部位・末端名と、索引自身を除いたファイルの SHA-256 を記載。秒数は (コマ数 − 1) / fps。複数の形式で同じ動作を収録している。
