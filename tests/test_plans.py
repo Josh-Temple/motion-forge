@@ -234,3 +234,29 @@ def test_final_90_pair_screen_and_old_baselines():
     ):
         assert (a["left"], a["right"]) == (b["left"], b["right"])
         assert float(a["peak_m_s"]) == pytest.approx(float(b["peak_m_s"]), abs=1e-8)
+
+
+def test_sampling_rates_compare_the_same_authored_pairs(tmp_path):
+    from pathlib import Path
+
+    from research.sequence_summary import PAIRS, describe, read_trials
+    from research.viewer import read
+
+    trials = Path("reports/sequence_pairs.csv")
+    ref = read_trials(trials)
+    summary = read("sequence_fps")
+    assert [r for r in summary if r["fps"] == "60"] == [
+        {k: str(v) for k, v in row.items()} for row in ref
+    ]
+    assert describe(ref, ref)["other_overlap_or_method"] == 0
+    for fps, total, warn, floating in ((30, 1546, 16, 2), (60, 1586, 12, 2), (120, 1614, 13, 3)):
+        rows = [r for r in summary if int(r["fps"]) == fps]
+        assert tuple((r["left"], r["right"]) for r in rows) == PAIRS
+        assert sum(int(r["trials"]) for r in rows) == total
+        assert sum(bool(r["final_warnings"]) for r in rows) == warn
+        assert sum(float(r["final_float_m"]) > 1e-4 for r in rows) == floating
+        assert all(float(r["final_peak_m_s"]) <= float(r["initial_peak_m_s"]) for r in rows)
+    incomplete = tmp_path / "incomplete.csv"
+    incomplete.write_text("\n".join(trials.read_text("utf-8").splitlines()[:3]), "utf-8")
+    with pytest.raises(ValueError, match="incomplete trial data"):
+        read_trials(incomplete)
