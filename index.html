@@ -6,10 +6,10 @@
 <meta name="theme-color" content="#142d2b">
 <title>Motion Forge · 動作比較</title>
 <meta name="description" content="10 動作の実測と自作 A・B を同じ時刻と視点で比較。スマホでコマ送り、計測ピークへの移動、BVH の編集ができます。">
-<link rel="stylesheet" href="site.css?v=82e5e3a37d65">
-<link rel="stylesheet" href="player.css?v=82e5e3a37d65">
+<link rel="stylesheet" href="site.css?v=6dc7108344c8">
+<link rel="stylesheet" href="player.css?v=6dc7108344c8">
 </head>
-<body data-published data-revision="82e5e3a37d65677aa3bbdc4765b78725f91aa44b" data-assets="assets/">
+<body data-published data-revision="6dc7108344c821074ea7b5750d39e86c03a752cf" data-assets="assets/">
 <header class="top"><div>
 <span class="brand" lang="en"><svg class="logo" viewBox="0 0 36 36" aria-hidden="true"><path d="M4 25 11 10l7 16 7-16 7 15"/><g fill="#142d2b"><circle cx="11" cy="10" r="3"/><circle cx="25" cy="10" r="3"/><circle cx="18" cy="26" r="3"/></g></svg>Motion Forge</span>
 <span class="tag">PHASE 01</span>
@@ -71,8 +71,9 @@
 <div class="published" hidden>
 <div class="download-row"><a href="downloads/motion-forge-comparison.mp4" download>全 10 動作の比較映像 ↓</a><span>MP4　29.1 秒 ／ 4.2 MB</span></div>
 <div class="download-row"><a href="downloads/motion-forge-swing.blend" download>Blender 用ライブラリ ↓</a><span>自作 17 アクション ／ 1.2 MB</span></div>
+<div class="download-row"><a href="downloads/motion-forge-assets.zip" download>自作 14 本をまとめて保存 ↓</a><span>ZIP　BVH ・ JSON ・ GLB</span></div>
 </div>
-<p>実測を含む映像は出典と利用条件をご確認ください。自作 BVH に接地の注釈は含まれません。<a href="https://github.com/Josh-Temple/motion-forge/blob/82e5e3a37d65677aa3bbdc4765b78725f91aa44b/docs/SOURCES.md">素材と利用条件</a></p>
+<p>実測を含む映像は出典と利用条件をご確認ください。自作 BVH に接地の注釈は含まれません。<a href="https://github.com/Josh-Temple/motion-forge/blob/6dc7108344c821074ea7b5750d39e86c03a752cf/docs/SOURCES.md">素材と利用条件</a></p>
 </details>
 <details id="observations"><summary>観察のポイント</summary><div id="notes"></div></details>
 <details id="metrics"><summary>計測結果</summary><table>
@@ -89,6 +90,13 @@
 <p>すべて自作。左は単純な補間、右は接地と両手の位置を補正した結果です。上から正面・側面・斜め。後半、停止するときに手がどこへ戻るかを比べてください。</p>
 <video id="sample" muted playsinline controls loop preload="none" aria-label="合成例の補正前と補正後"></video>
 <p>把持を想定した時刻から両手首の間隔を 43.2 cm に保つ設定です。物体の重さや指の接触は再現していません。<a id="download-sample" download="sequence.mp4">合成例の MP4 ↓</a>　<a id="edit-sequence" href="studio.html#motion=sequence">合成例を編集</a></p>
+</details>
+<details id="turn_run">
+<summary>指示から合成　振り向いて走り出す</summary>
+<p>歩いて止まり、0.5 秒静止してから左右反転した振り向き、1.2 倍速の走行減速へ。全身の動きから同じ 4.75〜6.75 秒を抜き出し、上から正面・側面・斜めの順に 60 fps で並べました。</p>
+<video id="run-start" muted playsinline controls loop preload="none" aria-label="振り向きから走行、左が固定の補間、右が自動選択"></video>
+<p>左は 0.30 秒かけて位置を補間。右は 0.60 秒の水平速度の補間と足首の微調整を選んだ結果です。右は早めに走り出し、全体は 7.35 秒から 7.05 秒に短くなります。肘と一歩目がいつ動くかを見比べてください。</p>
+<p><a id="download-run-start" download="turn_run.mp4">比較 MP4 ↓</a>　<a href="studio.html#motion=turn_run&frame=314">この接続を編集</a>　<a href="https://github.com/Josh-Temple/motion-forge/blob/6dc7108344c821074ea7b5750d39e86c03a752cf/research/SEQUENCES.md">合成と検査の手順</a></p>
 </details>
 <details id="joins">
 <summary>接続の検証　次の動作の冒頭を残すか</summary>
@@ -131,6 +139,7 @@
 <p>自作の簡略機構です。左は交互に 3 脚ずつ動かし、中央と右は脚ごとにタイミングをずらします。足を地面に置く計画は 1 周期のうち左 59%、中央 50%、右 60% です。</p>
 <video id="legs" muted playsinline controls loop preload="none" aria-label="六脚の姿勢比較、正面・側面・斜め・真上"></video>
 <p>上から正面・側面・斜め・真上。最下段で左右の足先を追い、他の視点で高さを確認できます。中央では 2 脚だけで支える区間があります。実際の昆虫の再現や安定性の判定はしていません。<a id="download-legs" download="tripod.mp4">六脚の比較 MP4 ↓</a></p>
+<p>足先の接地予定を確認して編集　<a href="studio.html#motion=quadruped&view=top">四脚の対角歩行</a>　<a href="studio.html#motion=tripod&view=top">六脚の交互三脚</a></p>
 </details>
 </section>
 </main>
@@ -141,21 +150,22 @@
 <p>キーボードはスペースで再生・一時停止、← → で 1 コマ、Shift と ← → で動作切り替え、1〜5 で表示切り替え。入力欄などにフォーカスがある場合はその操作を優先します。</p>
 </details>
 <details><summary>比較方法と出典</summary>
-<p>左から実測の加工映像、A は約 5 Hz のキーポーズ補間、B は接地・関節・タイミングを見直した自作動作です。全視点は上から正面・側面・斜め 45°。各動作内で固定カメラと縮尺をそろえ、等速 30 fps で同期しています。脚の追加比較だけは 60 fps です。体格や開始姿勢は異なります。頭の短い棒は視線の計測値ではありません。繰り返し再生では終端から先頭に戻ります。</p>
+<p>左から実測の加工映像、A は約 5 Hz のキーポーズ補間、B は接地・関節・タイミングを見直した自作動作です。全視点は上から正面・側面・斜め 45°。各動作内で固定カメラと縮尺をそろえ、等速 30 fps で同期しています。膝と走り出しの追加比較は 60 fps です。体格や開始姿勢は異なります。頭の短い棒は視線の計測値ではありません。繰り返し再生では終端から先頭に戻ります。</p>
 <p>CMU Graphics Lab Motion Capture Database · Bruce Hahne による BVH 変換版。
 <a href="https://github.com/una-dinosauria/cmu-mocap/blob/09a07f54f3bbb58797325f009282d0b2048a2871/READMEFIRST.txt#L169-L183">使用条件</a>。T ポーズを除外し、初期位置・向き・床をそろえて抜粋、棒画に投影しました。</p>
 <p lang="en">The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.</p>
 </details>
-<div class="f-links"><a href="https://github.com/Josh-Temple/motion-forge/tree/82e5e3a37d65677aa3bbdc4765b78725f91aa44b">コードと使い方</a>
-<a href="https://github.com/Josh-Temple/motion-forge/blob/82e5e3a37d65677aa3bbdc4765b78725f91aa44b/docs/REPORT.md">検証報告</a>
-<a href="https://github.com/Josh-Temple/motion-forge/blob/82e5e3a37d65677aa3bbdc4765b78725f91aa44b/docs/KNOWLEDGE.md">技術知見</a></div></footer>
+<div class="f-links"><a href="https://github.com/Josh-Temple/motion-forge/tree/6dc7108344c821074ea7b5750d39e86c03a752cf">コードと使い方</a>
+<a href="https://github.com/Josh-Temple/motion-forge/blob/6dc7108344c821074ea7b5750d39e86c03a752cf/docs/REPORT.md">検証報告</a>
+<a href="https://github.com/Josh-Temple/motion-forge/blob/6dc7108344c821074ea7b5750d39e86c03a752cf/docs/KNOWLEDGE.md">技術知見</a></div></footer>
 <dialog id="share-dialog" aria-labelledby="share-title">
 <form method="dialog"><div class="flex"><h2 id="share-title">このコマを共有</h2><button aria-label="閉じる" value="close">×</button></div></form>
 <p id="share-caption"></p><input id="address" readonly aria-label="共有用のリンク">
 <p id="copied" role="status"></p>
 <div class="flex"><button class="primary" id="copy">リンクをコピー</button><button id="native" hidden>端末で共有</button></div>
 </dialog>
-<script src="data.js?v=82e5e3a37d65"></script>
-<script src="player.js?v=82e5e3a37d65"></script>
+<script src="data.js?v=6dc7108344c8"></script>
+<script src="share.js?v=6dc7108344c8"></script>
+<script src="player.js?v=6dc7108344c8"></script>
 </body>
 </html>

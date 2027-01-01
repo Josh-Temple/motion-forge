@@ -43,7 +43,7 @@ function heading() {
   el("current").value = index;
   [...el("list").children].forEach((b,i) => pressed(b,i===index));
   for (const id of ["observations","files","stamp","metrics","sequence","joins","elbows","swing",
-                     "tripod","further","edit","share","source-label","blind"]) {
+                     "tripod","turn_run","further","edit","share","source-label","blind"]) {
     el(id).hidden = masked;
   }
   el("bvh-row").hidden = !!window.clips;
@@ -93,31 +93,11 @@ function share() {
     track:tracks[track],frame,rate:String(Number(el("rate").value))});
   if (grid) query.set("grid","1");
   const base = ordinary ? location.origin+location.pathname : published;
-  el("address").value = base+"#"+query;
-  el("share-caption").textContent = label(index)+"　"+frame+" コマ目 ・ "+
+  const caption = label(index)+"　"+frame+" コマ目 ・ "+
     (grid ? "全視点" : views[view]+" / "+["実測","A","B","3 列","A/B"][track]);
-  el("copied").textContent = ordinary ? "開くとこのコマで一時停止します。" : "共有先はオンライン版です。";
-  el("native").hidden = !navigator.share;
-  el("share-dialog").showModal();
+  showLink(base+"#"+query, caption, ordinary ? "開くとこのコマで一時停止します。" : "共有先はオンライン版です。");
 }
 el("share").onclick = share;
-el("address").onclick = e => e.target.select();
-el("copy").onclick = async () => {
-  try {
-    await navigator.clipboard.writeText(el("address").value);
-    el("copied").textContent = "リンクをコピーしました。";
-  } catch {
-    el("address").focus(); el("address").select();
-    el("copied").textContent = "選択したリンクを手動でコピーしてください。";
-  }
-};
-el("native").onclick = async () => {
-  try {
-    await navigator.share({title:"Motion Forge", url:el("address").value});
-  } catch (e) {
-    if (e.name !== "AbortError") el("copied").textContent = "リンクをコピーして共有できます。";
-  }
-};
 function openLink() {
   // The action and media paths must always originate in the local catalogue.
   const params = new URLSearchParams(location.hash.slice(1));
@@ -296,7 +276,7 @@ document.addEventListener("keydown", e => {
   } else return;
   e.preventDefault();
 });
-const extras = [el("sample"),el("arms"),el("legs"),el("stitched"),el("knees")];
+const extras = [el("sample"),el("arms"),el("legs"),el("stitched"),el("knees"),el("run-start")];
 movie.onplay=()=>{extras.forEach(v=>v.pause());playback();pump()};
 function comparison(id, video) {
   const section=el(id);
@@ -339,6 +319,7 @@ function comparison(id, video) {
   };
 }
 comparison("sequence",el("sample"));
+comparison("turn_run",el("run-start"));
 comparison("elbows",el("arms"));
 comparison("tripod",el("legs"));
 comparison("joins",el("stitched"));

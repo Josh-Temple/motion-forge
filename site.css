@@ -38,3 +38,10 @@ button[aria-pressed=true],.primary{background:var(--accent);color:white}
 @media(max-width:340px){.top .logo{display:none}}
 @media(max-height:500px) and (orientation:landscape){.top>div{height:44px}.top .logo{width:24px}.brand{font-size:18px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+#share-dialog{border:1px solid var(--line);border-radius:14px;color:var(--ink);width:min(435px,94%);padding:19px 22px 23px}
+#share-dialog::backdrop{background:#0c24219c}
+#share-dialog h2{font-size:19px;margin:0}
+#share-dialog p{font-size:13px}
+#address{color:var(--ink);font-size:16px;width:100%;border-radius:7px;padding:8px;cursor:text;border:1px solid var(--line)}
+#copied{min-height:1.5em;color:var(--accent)}
+#share-dialog button{font-size:14px}
