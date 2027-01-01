@@ -1,0 +1,15 @@
+action,frames,joints,blender_max_abs_m,glb_max_abs_m
+walk_stop,169,21,7e-07,8e-07
+run_brake,133,21,9.9e-07,1.06e-06
+jump_land,181,21,5e-07,7.5e-07
+notice_turn,109,21,2.8e-07,3.7e-07
+sit_rise,193,21,5.1e-07,6.2e-07
+pickup,193,21,4e-07,4.6e-07
+carry,193,21,8.9e-07,9.6e-07
+sidestep,217,21,4e-07,6.5e-07
+stumble,127,21,8.4e-07,1.17e-06
+weary,241,21,8.1e-07,1.02e-06
+sequence,513,21,1.24e-06,1.4e-06
+turn_run,424,21,8.7e-07,1.2e-06
+quadruped,145,11,4.7e-07,6.8e-07
+tripod,145,15,5.5e-07,3.1e-07

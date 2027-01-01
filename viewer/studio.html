@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#142d2b">
+<meta name="description" content="動作をつなぐ、関節の角度を変える、編集前後を並べて比べる。手元の BVH や Motion Forge の JSON も端末内で編集できます。">
+<title>Motion Forge · モーション編集</title>
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="studio.css">
+</head>
+<body data-assets="../assets/">
+<header class="top"><div>
+<span class="brand" lang="en"><svg class="logo" viewBox="0 0 36 36" aria-hidden="true"><path d="M4 25 11 10l7 16 7-16 7 15"/><g fill="#142d2b"><circle cx="11" cy="10" r="3"/><circle cx="25" cy="10" r="3"/><circle cx="18" cy="26" r="3"/></g></svg>Motion Forge</span>
+<span class="tag">PHASE 01</span>
+<nav aria-label="メニュー"><a href="index.html">比較</a><a id="individual" aria-current="page" href="studio.html">編集</a><a id="combine" href="#motion=walk_stop&amp;next=run_brake">つなぐ</a><a href="review.html">視認テスト</a></nav>
+</div></header>
+<main>
+<div class="bar heading">
+  <h1 id="studio-title">モーション編集</h1>
+  <div class="sources" id="single-sources">
+    <select id="motion" aria-label="素材を選ぶ"></select>
+    <button id="open" class="plain" aria-label="BVH・JSON を開く"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19V5h7l2 2h9v4M3 19h16l3-8H6z"/></svg>BVH・JSON<span>を開く</span></button>
+    <input id="file" type="file" accept=".bvh,.json,application/json" hidden>
+  </div>
+  <div class="sources" id="pair-sources" hidden>
+    <select id="left-motion" aria-label="最初の動作"></select>
+    <button id="swap" aria-label="動作の順番を入れ替える" title="順番を入れ替える"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h17l-4-4M21 17H4l4 4"/></svg></button>
+    <select id="right-motion" aria-label="次の動作"></select>
+  </div>
+</div>
+<noscript>編集には JavaScript が必要です。</noscript>
+<p id="status" role="status">素材を読み込んでいます…</p>
+<div id="error" role="alert" hidden><span></span> <button id="retry" hidden>再試行</button></div>
+<section id="assembly" class="card" aria-label="つなぎ方の比較" hidden>
+  <div class="bar">
+    <div class="tabs" role="group" aria-label="接続方法">
+      <button id="fixed-join">固定 0.30 秒</button>
+      <button id="auto-join">自動</button>
+    </div>
+    <button class="primary" id="duet" aria-haspopup="dialog" hidden>2案比較</button>
+    <button class="plain" id="unpair">単体へ</button>
+  </div>
+  <div id="warnings" hidden><p id="caution" role="status"></p><p id="spacer" aria-hidden="true"></p></div>
+  <details id="join-analysis">
+    <summary><span id="difference"></span>　<span>計測と計画</span></summary>
+    <p id="join-stats"></p>
+    <p>2 本の元の動作と、あらかじめ検査した接続部分の変更を組み合わせます。速度差は、重複区間と前後 0.1 秒で関節の移動速度が 1 コマでどれだけ変わったかの最大値です。小さいほど最大の変化が緩やかです。自然さは映像で確認します。</p>
+    <p>数値と制作計画は追加編集前の値です。範囲・速さ・左右反転・逆再生・関節の角度は各案で別々に編集し、下の BVH または JSON の保存で反映できます。</p>
+    <div class="join-links">
+      <button class="plain" id="join-peak">速度差の最大へ</button>
+      <button class="plain" id="save-plan">制作計画を保存</button>
+      <a href="https://github.com/Josh-Temple/motion-forge/blob/phase01/motion-research/research/SEQUENCES.md">検査の手順</a>
+    </div>
+  </details>
+</section>
+<div id="workspace" hidden>
+  <section id="stage" class="card" aria-label="3D プレビュー" tabindex="-1">
+    <div class="bar tools">
+      <div class="tabs" id="views" role="group" aria-label="カメラ">
+        <button>正面</button><button>側面</button><button>斜め</button><button>真上</button>
+      </div>
+      <label><input type="checkbox" id="follow">追従</label>
+      <button id="expand" aria-label="プレビューを拡大" aria-haspopup="dialog" title="プレビューを拡大"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg></button>
+    </div>
+    <div id="canvas">
+      <div class="screen">
+        <button class="peak" id="peak-fixed" hidden></button>
+        <canvas id="pose" aria-label="骨格を棒と点で表示。横にドラッグして回転できます。"></canvas>
+      </div>
+      <div class="screen" id="second-screen" hidden>
+        <button class="peak" id="peak-auto"></button>
+        <canvas id="peer" aria-label="自動案の骨格を固定案と同じ時刻と縮尺で表示"></canvas>
+      </div>
+    </div>
+    <div class="camera">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c-2-6-17-5-17 2s16 8 18 1m-6-4 5 1 1-5M12 4v16"/></svg>
+      <input type="range" id="yaw" min="-180" max="180" value="45" aria-label="カメラの水平角度">
+      <output for="yaw" id="degrees">45°</output>
+      <span id="orbit-note">横ドラッグで回転</span>
+      <button id="to-join" hidden>接続へ</button>
+      <span id="duet-hint" hidden>上の数値でピークへ</span>
+      <button id="to-chart">関節・接地 ↓</button>
+    </div>
+    <div id="timeline">
+      <div id="ruler"><div id="selection"></div><div id="join-area" hidden></div></div>
+      <input id="seek" type="range" min="1" max="2" value="1" aria-label="素材のコマ">
+    </div>
+    <div class="bar transport">
+      <button class="primary" id="play" aria-label="再生"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M7 4v16l12-8z"/></svg></button>
+      <button id="back" aria-label="1 コマ戻る"><svg viewBox="0 0 24 24"><path d="M5 5v14M18 5l-9 7 9 7z"/></svg></button>
+      <button id="forward" aria-label="1 コマ進む"><svg viewBox="0 0 24 24"><path d="M19 5v14M6 5l9 7-9 7z"/></svg></button>
+      <output for="seek" id="position" aria-live="off"></output>
+      <label><input id="repeat" type="checkbox" checked>繰り返す</label>
+    </div>
+    <div class="bar" id="marked" hidden>
+      <span id="spot" role="status"></span>
+      <button id="return-check">検査に戻る</button>
+    </div>
+  </section>
+  <section class="card" id="edits" aria-labelledby="edit-title">
+    <div class="bar">
+      <h2 id="edit-title">編集範囲</h2>
+      <div class="history">
+        <button id="undo" aria-label="編集を元に戻す" title="元に戻す"><svg viewBox="0 0 24 24"><path d="M8 4 3 9l5 5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+        <button id="redo" aria-label="編集をやり直す" title="やり直す"><svg viewBox="0 0 24 24"><path d="m16 4 5 5-5 5M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
+        <button id="reset">初期化</button>
+      </div>
+    </div>
+    <div id="range">
+      <label>開始<input id="first" type="number" min="1" inputmode="numeric"></label>
+      <span aria-hidden="true">→</span>
+      <label>終了<input id="last" type="number" min="1" inputmode="numeric"></label>
+      <button id="in" class="plain">ここから</button><button id="out" class="plain">ここまで</button>
+    </div>
+    <div class="bar tempo">
+      <label for="speed">速さ</label>
+      <input id="speed" type="range" min="25" max="200" step="5" value="100">
+      <output for="speed" id="factor">1.00×</output>
+    </div>
+    <div class="bar flips">
+      <label><input type="checkbox" id="mirror">左右反転</label>
+      <label><input type="checkbox" id="reverse">逆再生</label>
+    </div>
+    <p id="unsupported" class="note" hidden>左右反転は、Left / Right という接頭辞で対になった左右対称の骨格で使えます。</p>
+    <details id="turns">
+      <summary>関節を動かす<span id="turn-count"></span></summary>
+      <p class="note" id="turn-intro">指定した区間で角度を足し、元の動きに戻します。</p>
+      <button id="turn-example" class="plain" hidden></button>
+      <p id="turn-status" class="note" role="status" hidden></p>
+      <div id="turn-actions" hidden>
+        <button id="turn-compare" class="primary" aria-haspopup="dialog">回転の前後を比較</button>
+        <button id="turn-clear" class="plain" aria-label="追加した関節回転をすべて外す">全解除</button>
+      </div>
+      <details id="turn-list" hidden>
+        <summary>追加した回転を調整</summary>
+        <div id="turn-rows"></div>
+      </details>
+      <details id="turn-form">
+        <summary id="turn-title">回転を追加</summary>
+        <div class="turn-pair">
+          <label>関節<select id="turn-joint"></select></label>
+          <label>局所軸<select id="turn-axis"><option>X</option><option>Y</option><option>Z</option></select></label>
+        </div>
+        <div class="bar turn-angle">
+          <label for="turn-degrees">角度</label>
+          <input id="turn-degrees" type="range" min="-90" max="90" value="15">
+          <label><input type="number" id="turn-value" aria-label="回転角度（度）" min="-90" max="90" value="15">°</label>
+        </div>
+        <div class="turn-frames">
+          <label>開始<input type="number" id="turn-start" min="1" inputmode="numeric"></label>
+          <label>頂点<input type="number" id="turn-peak" min="2" inputmode="numeric"></label>
+          <label>終了<input type="number" id="turn-end" min="3" inputmode="numeric"></label>
+        </div>
+        <div class="bar turn-align">
+          <button id="turn-here">今のコマを頂点に</button>
+          <button id="turn-middle">範囲の中央へ</button>
+        </div>
+        <div id="turn-draft">
+          <div><span>現在</span><canvas id="turn-from" aria-label="頂点のコマの現在の姿勢"></canvas></div>
+          <div><span>変更案</span><canvas id="turn-to" aria-label="同じコマに関節回転を加えた姿勢"></canvas></div>
+          <p id="turn-error" role="status" hidden></p>
+        </div>
+        <div class="bar turn-angle">
+          <span id="turn-frame"></span>
+          <select id="turn-view" aria-label="角度調整中のカメラ">
+            <option value="front">正面</option><option value="side">側面</option>
+            <option value="oblique" selected>斜め</option><option value="top">真上</option>
+          </select>
+        </div>
+        <div class="bar turn-apply">
+          <button id="turn-add" class="primary">この回転を追加</button>
+          <button id="turn-cancel" class="plain">取消</button>
+        </div>
+        <p class="note" id="turn-help"></p>
+      </details>
+    </details>
+    <div class="result">
+      <div id="summary" aria-live="polite"></div>
+      <div id="units" hidden>
+        <label>元の BVH の単位<select id="unit">
+          <option value="">未指定</option>
+          <option value="1">m</option><option value="0.01">cm</option><option value="0.001">mm</option>
+        </select></label>
+        <p class="note">右手系・Y 上・正面 +Z の場合に単位を選ぶと、JSON に変換できます。BVH の保存は元の単位のままです。</p>
+      </div>
+      <div class="exports">
+        <button id="save" class="primary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>BVHを保存</button>
+        <button id="save-json" class="plain" aria-describedby="format-note">JSONを保存</button>
+      </div>
+      <p class="note" id="format-note"></p>
+      <p id="save-error" role="alert" hidden></p>
+    </div>
+    <details id="audit">
+      <summary>編集後の検査<span>回転・速度・接地</span></summary>
+      <div id="floor-setting" class="bar" hidden>
+        <label for="floor">床の高さ Y（m）</label>
+        <input type="number" step="any" id="floor" min="-1000000000" max="1000000000" placeholder="未指定">
+      </div>
+      <p class="note" id="audit-note" role="status"></p>
+      <div id="measurements"></div>
+      <p class="note" id="audit-help">矢印のある数値を押すと最大のコマに移動し、関節を橙で示します。自然さや荷重の判定は含みません。</p>
+      <button id="save-report" class="plain">検査レポートを保存</button>
+    </details>
+    <p class="note" id="source"></p>
+    <div class="related">
+      <a id="compare" hidden>この素材の比較を見る</a>
+      <button id="share" hidden>編集リンク</button>
+    </div>
+  </section>
+  <section id="plot" class="card" aria-label="関節の軌道" tabindex="-1">
+    <div class="bar">
+      <h2>関節の動き</h2>
+      <select id="joint" aria-label="調べる関節"></select>
+      <select id="metric" aria-label="表示する量"><option value="height">高さ</option><option value="speed">水平速度</option></select>
+    </div>
+    <div class="chart-area">
+      <button id="to-stage" aria-label="同じコマを大きなプレビューで見る">
+        <canvas id="mini" aria-hidden="true"></canvas>
+        <span>姿勢を拡大 ↑</span>
+      </button>
+      <div>
+        <div class="bar chart-info"><output id="value" aria-live="off"></output><span>グラフを押して移動</span></div>
+        <canvas id="chart" aria-label="素材の時系列グラフ。薄緑が編集範囲"></canvas>
+      </div>
+    </div>
+    <p class="note" id="measure"></p>
+    <div id="support" hidden>
+      <div class="bar">
+        <h2 id="support-title">接地の計画</h2>
+        <div id="changes">
+          <button class="plain" id="earlier" aria-label="前の接地切り替え">← 前へ</button>
+          <button class="plain" id="later" aria-label="次の接地切り替え">次へ →</button>
+        </div>
+      </div>
+      <div id="bands" role="group" aria-label="素材の時刻と部位別の支持区間"></div>
+      <p class="note"><span id="support-note">色帯は支える予定の区間です。接触センサーの実測値ではありません。</span>押すとその時刻の関節を調べられます。接地の注釈は JSON で保存できます。</p>
+    </div>
+  </section>
+</div>
+<details>
+<summary>使い方とファイルの扱い</summary>
+<ul>
+<li>素材のコマ番号は 1 から始まります。スライダーでコマを選び、「ここから」「ここまで」で両端を含む範囲を指定します。再生と保存はその範囲だけに適用されます。</li>
+<li>「関節を動かす」で素材の開始・頂点・終了を指定。両端では追加角が 0° です。頂点で関節自身の軸まわりに最大 ±90° 回せます。1 回の編集で最大 12 件、一覧の順に重ねます。コマ番号と関節は反転前の素材で指定します。左右反転後は左右の名前が入れ替わり、Y と Z の角度の符号も反転します。</li>
+<li>「回転の前後を比較」は編集範囲・速さ・反転をそろえ、追加回転の有無を同時再生します。頭の短線は Head から頭頂までの骨がある場合の局所 +Z 方向です。視線は測っていません。支持中の子孫の位置を変えうる指定は止めます。可動域と衝突はご自身で確認してください。</li>
+<li>関節の回転を加えると BVH は元の単位のまま、移動の後に Z・X・Y 順の回転で書き直します。JSON を再び開くと、これまでの回転は素材に適用済みです。</li>
+<li>「つなぐ」は未編集の人型 10 動作から異なる 2 本を選ぶ機能です。順番は左から右です。「接続へ」で橙の目印の先頭へ移動します。固定案と自動案は同じカメラ・時刻で切り替わります。短い方の終端を越えたらその最終コマを表示します。同じ案なら固定ボタンは無効です。手元の BVH や編集中の範囲を接続する機能はありません。</li>
+<li>四隅のボタンでプレビューを拡大。「2案比較」では編集前の接続部分と前後 0.5 秒を同時再生します。速度差を押すと変化が最大のコマへ移動し、該当する関節が橙色になります。閉じると選択中の案でそのコマを確認できます。</li>
+<li>ドラッグで角度変更。キーボードはスペースで再生・停止、左右キーでコマ送り。追従はルートの水平移動にカメラを合わせます。グラフ横の小さな姿勢は常に追従し、選んだ関節に橙の点を付けます。カメラと追従はプレビューだけに反映されます。</li>
+<li>速さはコマ間隔を変更します。秒数は先頭から最終コマまでです。逆再生でもタイムラインの番号は素材の順です。力学的な妥当性や接地は補正しません。Blender での読み込み時は出力の fps に合わせてください。</li>
+<li>「JSONを保存」で接地と出典、編集履歴を含む動作を保存し、「BVH・JSONを開く」で再編集できます。手元の BVH に接地情報はありません。手元の JSON は出典や独自の注釈も引き継ぎます。注釈内の時刻は元の素材に対する値です。人に渡す前に内容をご確認ください。</li>
+<li>「編集後の検査」は保存する区間で計算します。回転差は隣り合う局所回転の角度、速度差は 1 コマごとの世界速度ベクトルの差の大きさです。滑りは連続して支持する 2 コマの水平移動から求めます。浮きは支持中、床への侵入は支持指定のある部位の全コマを対象にします。手元の動作には床を仮定しません。必要に応じて床の高さを入力してください。</li>
+<li>この画面を開いている間は素材ごとに編集を保持します。画面移動・再読み込みで消えます。同梱素材は「編集リンク」で範囲や視点を共有できます。手元のファイルは直近の 1 本だけを端末内で扱い、送信・自動保存しません。別のファイルを開く前に保存し、公開前に素材の利用条件を確認してください。</li>
+<li>Y 上、+Z 正面を想定します。読込は BVH 4 MiB、動作の共通 JSON（motion-forge/1）24 MiB、末端込み 256 関節、24,000 コマ、関節数 × コマ数 18 万、BVH のチャンネル数 × コマ数 90 万まで。大きい素材は Python 版で切り出してください。</li>
+</ul>
+</details>
+<p class="note">同梱の 14 本は Motion Forge で生成した自作素材です。四脚・六脚は運動学を試す簡略機構です。比較映像の実測データは含みません。<a href="https://github.com/Josh-Temple/motion-forge/blob/phase01/motion-research/assets/README.md">収録仕様と利用条件</a></p>
+</main>
+<dialog id="scope" aria-labelledby="scope-title">
+  <div class="bar">
+    <h2 id="scope-title"></h2>
+    <button class="plain" id="shrink" autofocus>閉じる</button>
+  </div>
+</dialog>
+<dialog id="share-dialog" aria-labelledby="share-title">
+  <form method="dialog">
+    <div class="bar"><h2 id="share-title">編集リンク</h2><button aria-label="閉じる">閉じる</button></div>
+    <p id="share-caption"></p>
+    <input id="address" readonly aria-label="編集内容を含むリンク">
+    <p class="note" id="copied" role="status"></p>
+    <div class="bar">
+      <button type="button" class="plain" id="native" hidden>共有</button>
+      <button type="button" class="primary" id="copy">リンクをコピー</button>
+    </div>
+  </form>
+</dialog>
+<script src="data.js"></script>
+<script src="share.js"></script>
+<script src="bvh.js"></script>
+<script src="exchange.js"></script>
+<script src="diagnostics.js"></script>
+<script src="support.js"></script>
+<script src="stitch.js"></script>
+<script src="turns.js"></script>
+<script src="studio.js"></script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Motion Forge assembly plan v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "steps"],
+  "properties": {
+    "version": {"const": "motion-forge-plan/1"},
+    "fps": {"type":"integer", "minimum":24, "maximum":120, "default":60},
+    "overlap_s": {
+      "oneOf":[{"const":"auto"},{"type":"number", "exclusiveMinimum":0, "maximum":2}],
+      "default":"auto"
+    },
+    "steps": {
+      "type":"array", "minItems":1, "maxItems":12,
+      "items":{
+        "type":"object", "required":["action"], "additionalProperties":false,
+        "properties":{
+          "action":{"enum":["walk_stop","run_brake","jump_land","notice_turn","sit_rise","pickup","carry","sidestep","stumble","weary"]},
+          "mirror":{"type":"boolean","default":false},
+          "speed":{"type":"number","minimum":0.25,"maximum":2,"default":1},
+          "stride":{"type":"number","minimum":0.5,"maximum":1.5,"default":1},
+          "hold_s":{"type":"number","minimum":0,"maximum":20,"default":0},
+          "tuning":{
+            "type":"object", "additionalProperties":false,
+            "properties":{
+              "walk_swing":{"type":"number","minimum":0,"maximum":40},
+              "weary_swing":{"type":"number","minimum":0,"maximum":40},
+              "run_lift":{"type":"number","minimum":0.3,"maximum":1},
+              "run_elbow_delta":{"type":"number","minimum":0,"maximum":45},
+              "run_elbow_lag":{"type":"number","minimum":0,"maximum":0.14},
+              "turn_delay":{"type":"number","minimum":0,"maximum":0.26},
+              "landing_depth":{"type":"number","minimum":0.13,"maximum":0.26},
+              "trip_pitch":{"type":"number","minimum":38,"maximum":83}
+            }
+          }
+        }
+      }
+    }
+  },
+  "description":"Additional cross-field checks in motion_forge.recipe.validate and motion_forge.composition.compose enforce action-specific tuning, stance at holds and overlap lengths."
+}

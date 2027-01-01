@@ -1,0 +1,15 @@
+{
+  "model": "FlyBody",
+  "revision": "d015e9bfe441bd90ae431bac24c55cb74bdbce26",
+  "source_sha256": "d14946fd0311025ecca70c8eeb5de80e1fe18700d3072be37ecbb18d33d80fd8",
+  "version": "3.17.0",
+  "kind": "synthetic hinge sweep",
+  "links": 67,
+  "hinges": 102,
+  "animated_leg_hinges": 66,
+  "frames": 181,
+  "fps": 120,
+  "fk_position_max_m": 2.491306920542244e-18,
+  "fk_angle_max_rad": 1.0551682808207706e-15,
+  "bvh_position_max_m": 2.711053590950255e-13
+}

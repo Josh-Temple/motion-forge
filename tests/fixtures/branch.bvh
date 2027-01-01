@@ -1,0 +1,23 @@
+HIERARCHY
+ROOT Pivot
+{
+ OFFSET 1 2 3
+ CHANNELS 6 Zposition Xposition Yposition Zrotation Yrotation Xrotation
+ JOINT A:joint
+ {
+  OFFSET 2 0 0
+  CHANNELS 2 Xrotation Yposition
+  End Site { OFFSET 0 0 1 }
+ }
+ JOINT B
+ {
+  OFFSET -2 0 0
+  CHANNELS 3 Xrotation Zrotation Yrotation
+  End Site { OFFSET 0 2 0 }
+ }
+}
+MOTION
+Frames: 2
+Frame Time: 0.02
+3 2 1 90 0 0 90 1 0 0 0
+3 4 1 0 90 30 60 0 90 0 -45

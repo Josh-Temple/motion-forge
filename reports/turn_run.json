@@ -1,0 +1,292 @@
+{
+  "fixed": {
+    "plan": {
+      "version": "motion-forge-plan/1",
+      "fps": 60,
+      "overlap_s": 0.3,
+      "steps": [
+        {
+          "action": "walk_stop",
+          "speed": 0.8,
+          "stride": 1.0,
+          "mirror": false,
+          "hold_s": 0.5,
+          "tuning": {}
+        },
+        {
+          "action": "notice_turn",
+          "speed": 1.0,
+          "stride": 1.0,
+          "mirror": true,
+          "hold_s": 0.0,
+          "tuning": {}
+        },
+        {
+          "action": "run_brake",
+          "speed": 1.2,
+          "stride": 1.0,
+          "mirror": false,
+          "hold_s": 0.0,
+          "tuning": {}
+        }
+      ]
+    },
+    "segments": [
+      {
+        "action": "walk_stop",
+        "start": 0,
+        "stop": 211
+      },
+      {
+        "action": "notice_turn",
+        "start": 240,
+        "stop": 349
+      },
+      {
+        "action": "run_brake",
+        "start": 331,
+        "stop": 442
+      }
+    ],
+    "stills": [
+      {
+        "start": 210,
+        "stop": 241,
+        "seconds": 0.5,
+        "max_drift_m": 0.0
+      }
+    ],
+    "joins": [
+      {
+        "start": 240,
+        "stop": 258,
+        "yaw_rad": -0.008885312555607502,
+        "travel": "position",
+        "heel_level": null
+      },
+      {
+        "start": 331,
+        "stop": 349,
+        "yaw_rad": -1.6494948094302775,
+        "travel": "position",
+        "heel_level": null
+      }
+    ],
+    "warnings": [
+      "join 2: source_limit.velocity_change_max_m_s",
+      "join 2: source_limit.angle_step_max_deg",
+      "join 2: short_swing",
+      "join 2: support_float"
+    ],
+    "quality": {
+      "frames": 442,
+      "fps": 60,
+      "duration_s": 7.35,
+      "rest_length_error_max_m": 3.608224830031759e-16,
+      "angle_step_max_deg": 22.79182698347452,
+      "angular_peak_deg_s": 1367.5096190084714,
+      "angular_p95_deg_s": 162.34420884660926,
+      "angular_accel_peak_deg_s2": 96742.21392052586,
+      "peak_joint": "RightLeg",
+      "peak_frame": 345,
+      "root_planar_path_m": 4.953129858722868,
+      "root_speed_peak_m_s": 4.280359370001666,
+      "root_start_m_s": 0.9485052043444099,
+      "root_end_m_s": 0.06812278468228729,
+      "root_accel_peak_m_s2": 39.33089431904182,
+      "root_y_range_m": 0.11882187621938856,
+      "support_markers": [
+        "LeftToeBase",
+        "RightToeBase"
+      ],
+      "support_pairs": 588,
+      "stances": 15,
+      "slide_mean_m_s": 1.6202771599902414e-14,
+      "slide_p95_m_s": 5.329720999804419e-14,
+      "stance_path_max_m": 3.241382225288623e-14,
+      "penetration_max_m": 2.498001805406602e-16,
+      "float_mean_m": 1.2814410233064554e-06,
+      "float_max_m": 0.00022605274862796954,
+      "support_fraction": 0.6821266968325792
+    },
+    "sole_penetration_max_m": 3.0531133177191805e-16,
+    "transitions": [
+      {
+        "start": 240,
+        "stop": 258,
+        "first": 234,
+        "last": 263,
+        "joint_step_max_m": 0.006533564895384403,
+        "velocity_change_max_m_s": 0.08449757661200721,
+        "velocity_change_joint": "RightHand__end",
+        "velocity_change_frame": 262,
+        "angle_step_max_deg": 0.9138356870004276,
+        "root_accel_peak_m_s2": 1.5299991833680684,
+        "support_pairs": 58,
+        "slide_mean_m_s": 1.0946024839955918e-14,
+        "float_max_m": 1.6986277822594875e-05,
+        "penetration_max_m": 1.5265566588595902e-16
+      },
+      {
+        "start": 331,
+        "stop": 349,
+        "first": 325,
+        "last": 354,
+        "joint_step_max_m": 0.169459897624362,
+        "velocity_change_max_m_s": 5.858336295330481,
+        "velocity_change_joint": "RightFoot",
+        "velocity_change_frame": 339,
+        "angle_step_max_deg": 22.79182698347452,
+        "root_accel_peak_m_s2": 39.33089431904182,
+        "support_pairs": 38,
+        "slide_mean_m_s": 1.679481026706861e-14,
+        "float_max_m": 0.00022605274862796954,
+        "penetration_max_m": 2.3592239273284576e-16
+      }
+    ]
+  },
+  "chosen": {
+    "plan": {
+      "version": "motion-forge-plan/1",
+      "fps": 60,
+      "overlap_s": "auto",
+      "steps": [
+        {
+          "action": "walk_stop",
+          "speed": 0.8,
+          "stride": 1.0,
+          "mirror": false,
+          "hold_s": 0.5,
+          "tuning": {}
+        },
+        {
+          "action": "notice_turn",
+          "speed": 1.0,
+          "stride": 1.0,
+          "mirror": true,
+          "hold_s": 0.0,
+          "tuning": {}
+        },
+        {
+          "action": "run_brake",
+          "speed": 1.2,
+          "stride": 1.0,
+          "mirror": false,
+          "hold_s": 0.0,
+          "tuning": {}
+        }
+      ]
+    },
+    "segments": [
+      {
+        "action": "walk_stop",
+        "start": 0,
+        "stop": 211
+      },
+      {
+        "action": "notice_turn",
+        "start": 240,
+        "stop": 349
+      },
+      {
+        "action": "run_brake",
+        "start": 313,
+        "stop": 424
+      }
+    ],
+    "stills": [
+      {
+        "start": 210,
+        "stop": 241,
+        "seconds": 0.5,
+        "max_drift_m": 0.0
+      }
+    ],
+    "joins": [
+      {
+        "start": 240,
+        "stop": 258,
+        "yaw_rad": -0.008885312555607502,
+        "travel": "position",
+        "heel_level": null
+      },
+      {
+        "start": 313,
+        "stop": 349,
+        "yaw_rad": -1.6494948094302775,
+        "travel": "velocity",
+        "heel_level": {
+          "joint_samples": 13,
+          "peak_deg": 0.1770103119230105
+        }
+      }
+    ],
+    "warnings": [],
+    "quality": {
+      "frames": 424,
+      "fps": 60,
+      "duration_s": 7.05,
+      "rest_length_error_max_m": 3.608224830031759e-16,
+      "angle_step_max_deg": 10.153073482966235,
+      "angular_peak_deg_s": 609.184408977974,
+      "angular_p95_deg_s": 147.6755560782169,
+      "angular_accel_peak_deg_s2": 30254.724749440786,
+      "peak_joint": "LeftLeg",
+      "peak_frame": 343,
+      "root_planar_path_m": 4.317045329340644,
+      "root_speed_peak_m_s": 2.748373565225132,
+      "root_start_m_s": 0.9485052043444099,
+      "root_end_m_s": 0.06812278468228568,
+      "root_accel_peak_m_s2": 24.75374533871169,
+      "root_y_range_m": 0.09879255407049281,
+      "support_markers": [
+        "LeftToeBase",
+        "RightToeBase"
+      ],
+      "support_pairs": 566,
+      "stances": 14,
+      "slide_mean_m_s": 1.498037769493123e-14,
+      "slide_p95_m_s": 5.3290705182007514e-14,
+      "stance_path_max_m": 3.241382225288623e-14,
+      "penetration_max_m": 2.498001805406602e-16,
+      "float_mean_m": 4.750790165980983e-07,
+      "float_max_m": 1.6986277822594875e-05,
+      "support_fraction": 0.6839622641509434
+    },
+    "sole_penetration_max_m": 3.0531133177191805e-16,
+    "transitions": [
+      {
+        "start": 240,
+        "stop": 258,
+        "first": 234,
+        "last": 263,
+        "joint_step_max_m": 0.006533564895384403,
+        "velocity_change_max_m_s": 0.08449757661200721,
+        "velocity_change_joint": "RightHand__end",
+        "velocity_change_frame": 262,
+        "angle_step_max_deg": 0.9138356870004276,
+        "root_accel_peak_m_s2": 1.5299991833680684,
+        "support_pairs": 58,
+        "slide_mean_m_s": 1.0946024839955918e-14,
+        "float_max_m": 1.6986277822594875e-05,
+        "penetration_max_m": 1.5265566588595902e-16
+      },
+      {
+        "start": 313,
+        "stop": 349,
+        "first": 307,
+        "last": 354,
+        "joint_step_max_m": 0.09843854139425585,
+        "velocity_change_max_m_s": 2.2555883453213066,
+        "velocity_change_joint": "LeftFoot",
+        "velocity_change_frame": 330,
+        "angle_step_max_deg": 10.153073482966235,
+        "root_accel_peak_m_s2": 24.75374533871169,
+        "support_pairs": 54,
+        "slide_mean_m_s": 1.5262206290100616e-14,
+        "float_max_m": 7.005707474860845e-06,
+        "penetration_max_m": 2.498001805406602e-16
+      }
+    ]
+  }
+}
