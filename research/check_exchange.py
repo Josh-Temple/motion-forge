@@ -15,6 +15,7 @@ from motion_forge import Clip, bvh, load
 from motion_forge.composition import compose
 from motion_forge.rigging import mirror
 
+from .check_diagnostics import verify
 from .check_pairs import download
 from .check_studio import local_file, positions, wait
 from .check_viewer import serve
@@ -47,7 +48,8 @@ def match(edited, source, seq, *, bvh_names=False, tol=1e-8):
 
 def asset(page, folder, key, reference, original):
     page.evaluate(
-        """key=>location.hash="motion="+key+"&first=3&last=99&mirror=1&reverse=1&speed=80" """, key
+        """key=>location.hash="motion="+key+"&first=3&last=99&mirror=1&reverse=1&speed=80&audit=1" """,
+        key,
     )
     page.wait_for_function("key=>id===key && edits.mirror && !el('workspace').inert", arg=key)
     wait(page, key)
@@ -56,6 +58,14 @@ def asset(page, folder, key, reference, original):
     assert take.name == key + "-3-99-edit.json"
     clip = load(take)
     assert clip.fps == 48
+    summary = verify(download(page, "#save-report", folder), clip, 0)
+    peak = summary["peaks"]["angle_step_max_deg"]
+    page.click("#check-angle_step_max_deg")
+    assert page.input_value("#seek") == str(peak["source_frame"] + 1)
+    assert page.is_visible("#marked")
+    assert page.evaluate("marked.index") == clip.rig.index(peak["joint"])
+    page.click("#return-check")
+    assert page.evaluate("document.activeElement.id==='check-angle_step_max_deg'")
     pairs = [(x, "Right" + x[4:]) for x in reference.rig.names if x.startswith("Left")]
     error = match(clip, mirror(reference, pairs), slice(98, 1, -1))
     (tag,) = clip.meta["history"][-1]["assets"]
@@ -73,6 +83,9 @@ def asset(page, folder, key, reference, original):
     page.check("#reverse")
     page.locator("#speed").press("ArrowRight")
     saved = load(download(page, "#save-json", folder))
+    verify(download(page, "#save-report", folder), saved, None)
+    page.fill("#floor", "0.025")
+    verify(download(page, "#save-report", folder), saved, 0.025)
     assert abs(saved.fps - 50.4) < 1e-12 and saved.meta["history"][:-1] == clip.meta["history"]
     match(saved, clip, slice(None, None, -1), tol=1e-11)
     converted = load(download(page, "#save", folder))
@@ -82,6 +95,7 @@ def asset(page, folder, key, reference, original):
     # Independently authored JSON, including rest rotations and inherited metadata.
     local_file(page, key + ".JSON", original)
     wait(page, "")
+    assert page.input_value("#floor") == ""
     positions(page, reference)
     restored = load(download(page, "#save-json", folder))
     assert restored.meta["history"][:-1] == reference.meta["history"]
@@ -119,6 +133,7 @@ def local_inputs(page, folder, ref):
     local_file(page, "private.bvh", sample)
     wait(page, "")
     assert page.is_disabled("#save-json") and not page.is_visible("#support")
+    assert not page.is_visible("#save-report")
     assert "素材単位" in page.inner_text("#value")
     page.select_option("#unit", "0.01")
     assert "素材単位" not in page.inner_text("#value")
@@ -126,6 +141,7 @@ def local_inputs(page, folder, ref):
     assert "private.bvh" not in scaled.read_text()
     measured = load(scaled)
     assert not measured.contacts
+    verify(download(page, "#save-report", folder), measured, None)
     match(measured, bvh.loads(sample, scale=0.01), slice(None), bvh_names=True, tol=1e-11)
     assert load(download(page, "#save", folder)).root[0, 1] == bvh.loads(sample).root[0, 1]
     local_file(page, "another.bvh", sample)

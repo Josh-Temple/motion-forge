@@ -24,7 +24,7 @@ def test_public_tree_allowlist_and_project_prefix(tmp_path, monkeypatch):
     site = tmp_path / "motion-forge"
     rev = "a" * 40
     assert pages.build(site, rev) == pages.inspect(site)
-    assert len(pages.ALLOW) == 61
+    assert len(pages.ALLOW) == 62
     assert "exchange.js?v=aaaaaaaaaaaa" in (site / "studio.html").read_text("utf-8")
     for key in ASSETS:
         assert (site / "assets" / (key + ".bvh")).read_bytes() == Path(

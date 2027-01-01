@@ -142,6 +142,7 @@ def inline_files(html, root, template):
     for name in (
         "bvh.js",
         "exchange.js",
+        "diagnostics.js",
         "support.js",
         "share.js",
         "stitch.js",

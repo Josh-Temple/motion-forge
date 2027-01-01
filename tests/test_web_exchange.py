@@ -15,7 +15,9 @@ from motion_forge.rigging import mirror
 
 NODE = shutil.which("node")
 pytestmark = pytest.mark.skipif(not NODE, reason="Node.js is optional for browser codec tests")
-CODE = "\n".join(Path("viewer", name + ".js").read_text("utf-8") for name in ("bvh", "exchange"))
+CODE = "\n".join(
+    Path("viewer", name + ".js").read_text("utf-8") for name in ("bvh", "exchange", "diagnostics")
+)
 
 
 def run_js(command, value):
@@ -162,3 +164,71 @@ def test_invalid_documents_rejected_before_replacing_active_take():
         fixture().to_dict(),
     )
     assert result == []
+
+
+@pytest.mark.parametrize("frames", [1, 2, 17])
+@pytest.mark.parametrize("floor", [None, 0.25])
+def test_browser_metrics_match_saved_clip_and_sparse_contacts(frames, floor):
+    from motion_forge.contacts import episodes
+    from motion_forge.metrics import quality, transition
+
+    c = fixture().crop(0, frames)
+    c.local[::2] *= -1
+    report = run_js(
+        """
+        const c=Forge.decode(JSON.stringify(input.doc));
+        const e={first:0,last:c.rows.length-1,mirror:true,reverse:true,speed:1.7};
+        const doc=Forge.edited(c,e);
+        console.log(JSON.stringify([doc, MotionCheck.measure(doc,input.floor)]));
+        """,
+        dict(doc=c.to_dict(), floor=floor),
+    )
+    saved = Clip.from_dict(report[0])
+    check = report[1]
+    expected = quality(saved, floor=floor or 0.0)
+    change = transition(saved, 0, frames)
+    expected["velocity_change_max_m_s"] = change["velocity_change_max_m_s"]
+    expected["slide_peak_m_s"] = max(
+        (e["slide_peak_m_s"] for e in episodes(saved) if e["pairs"]), default=None
+    )
+    if floor is None:
+        expected["float_max_m"] = expected["penetration_max_m"] = None
+    for k in ("support_pairs", "stances", "support_markers", "frames", "fps"):
+        assert check[k] == expected[k]
+    assert check["floor_m"] == floor
+    for k, v in check["metrics"].items():
+        if expected[k] is None:
+            assert v is None and check["peaks"].get(k) is None
+        else:
+            assert v == pytest.approx(expected[k], abs=1e-10, rel=1e-12), k
+    for key, j, t in (
+        ("angle_step_max_deg", expected["peak_joint"], expected["peak_frame"]),
+        (
+            "velocity_change_max_m_s",
+            change["velocity_change_joint"],
+            change["velocity_change_frame"],
+        ),
+    ):
+        if j is not None:
+            assert check["peaks"][key]["joint"] == j
+            assert check["peaks"][key]["frame"] == t
+
+
+def test_browser_no_support_and_stationary_pairs():
+    sample = Clip.still(fixture().rig, 3)
+    result = run_js(
+        """
+        const c=Forge.decode(JSON.stringify(input));
+        const missing=MotionCheck.measure(c.doc,0);
+        c.doc.contacts={Left先:[false,true,true]};
+        c.doc.local[1][0][3] = -1;
+        console.log(JSON.stringify([missing,MotionCheck.measure(c.doc,0)]));
+    """,
+        sample.to_dict(),
+    )
+    missing, still = result
+    assert missing["metrics"]["slide_mean_m_s"] is None
+    assert missing["metrics"]["penetration_max_m"] is None
+    assert missing["metrics"]["float_max_m"] is None
+    assert still["metrics"]["slide_mean_m_s"] == still["metrics"]["angle_step_max_deg"] == 0
+    assert still["peaks"]["slide_peak_m_s"]["frame"] == 2

@@ -94,8 +94,29 @@ def downloads(page, root, url, tmp):
     ] * 2
     page.click("#compare")
     ready(page)
+    page.click("#metrics summary")
+    page.click("#audit-link")
+    page.wait_for_selector("#check-angle_step_max_deg")
+    page.fill("#floor", "-0.012")
+    page.click("#share")
+    share = page.input_value("#address")
+    assert "audit=1&floor=-0.012" in share
+    page.keyboard.press("Escape")
+    page.goto(share)
+    page.reload()
+    page.wait_for_function(
+        "typeof checkResult!=='undefined' && checkResult?.floor_m===-0.012 && !el('workspace').inert"
+    )
+    report = json.loads(download(page, "#save-report", tmp).read_text("utf-8"))
+    assert report["floor_m"] == -0.012 and report["version"] == "motion-forge-check/1"
+    page.click("#compare")
+    ready(page)
     page.check("#mask")
     assert not page.is_visible("#stitch") and page.get_attribute("#stitch", "href") == "studio.html"
+    assert (
+        not page.is_visible("#audit-link")
+        and page.get_attribute("#audit-link", "href") == "studio.html"
+    )
     assert not [r for r in requests if r.startswith("http") and not r.startswith(url)]
     assert not errors, errors
 

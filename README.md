@@ -18,6 +18,8 @@
 
 対象は同梱の人型 10 動作から異なる 2 本、順番を含めて 90 組。固定案を維持した 29 組は比較ボタンを出さない。「制作計画を保存」で得る `.plan.json` は編集前の接続を [CLI で作り直すための手順](research/SEQUENCES.md#ブラウザ上での接続と比較)。手元のファイル同士の接続、[拾う → 運ぶ](https://josh-temple.github.io/motion-forge/studio.html#motion=pickup&next=carry) で手を荷物に固定する処理はブラウザには含まれない。
 
+**編集した動きを検査する**　[ジャンプを逆順・1.25 倍速で検査](https://josh-temple.github.io/motion-forge/studio.html#motion=jump_land&first=30&last=146&mirror=1&reverse=1&speed=125&audit=1)。「編集後の検査」で最大回転差を押すと、左膝が橙色になり、元の 82 コマ目に移動する。床の高さを変えて接地を調べ、[検査レポート](research/CONTACTS.md#ブラウザで編集後を検査する) を保存できる。
+
 **接地を残して再編集する**　「JSONを保存」は選択範囲と速さ、反転を適用した動作そのものを保存する。後で「編集」→「BVH・JSONを開く」で読み込める。配布 ZIP の `json/` も使える。足先の支持区間と出典、編集履歴を引き継ぐ。手元の BVH を JSON にする場合は元の単位を指定する。接地情報は手元の BVH からは復元できない。[形式と変換の範囲](docs/FORMAT.md#ブラウザでの受け渡し)。
 
 オフラインではソースの ZIP を展開し、[viewer/index.html](viewer/index.html) をブラウザで開く。編集時にローカルの読み込みが制限された場合は「BVH・JSONを開く」で assets のファイルを選ぶ。下のコマンドで各画面を単体 HTML にもできる。単体版の各機能は通信不要で、別画面へのリンクとコマ共有は公開版につながる。

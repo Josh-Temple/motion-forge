@@ -46,6 +46,7 @@ const Forge = (() => {
     try { doc=JSON.parse(text); }
     catch { throw new Error("JSON の構文を確認してください。"); }
     check(doc?.version!=="motion-forge-plan/1","制作計画だけでは再生できません。編集した動作の JSON か BVH を開いてください。");
+    check(doc?.version!=="motion-forge-check/1","検査レポートには動作が入っていません。編集した動作の JSON か BVH を開いてください。");
     check(exact(doc,["version","space","rig","fps","local","translations","contacts","sources","meta"]) &&
       doc.version===version,"動作と骨格が入った motion-forge/1 の JSON を選んでください。");
     check(exact(doc.space,Object.keys(space)) && Object.keys(space).every(k=>doc.space[k]===space[k]),
@@ -121,20 +122,20 @@ const Forge = (() => {
     }
     return {q,t};
   }
+  function fk(rig,{q,t}) {
+    const world=[], points=new Float64Array(3*rig.names.length);
+    for (const [i,p] of rig.parents.entries()) {
+      const r = mul(rig.rest[i],q[i]);
+      world.push(i ? mul(world[p],r) : r);
+      const v = rig.offsets[i].map((x,d)=>x+t[i][d]);
+      const delta = i ? rotate(world[p],v) : v;
+      for (let d=0; d<3; d++) points[3*i+d] = (i ? points[3*p+d] : 0) + delta[d];
+    }
+    return points;
+  }
   function evaluate(clip,mirror) {
     if (!clip.doc) return clip.rows.map(row=>BVH.fk(clip.joints,mirror ? BVH.reflect(clip,row) : row));
-    return clip.rows.map((_,k)=>{
-      const {q,t} = pose(clip,k,mirror);
-      const world=[], points=new Float64Array(3*clip.joints.length);
-      for (const [i,{parent:p,offset}] of clip.joints.entries()) {
-        const r = mul(clip.doc.rig.rest[i],q[i]);
-        world.push(i ? mul(world[p],r) : r);
-        const v = offset.map((x,d)=>x+t[i][d]);
-        const delta = i ? rotate(world[p],v) : v;
-        for (let d=0; d<3; d++) points[3*i+d] = (i ? points[3*p+d] : 0) + delta[d];
-      }
-      return points;
-    });
+    return clip.rows.map((_,k)=>fk(clip.doc.rig,pose(clip,k,mirror)));
   }
   function fromBvh(clip,k,mirror,scale) {
     const row = mirror ? BVH.reflect(clip,clip.rows[k]) : clip.rows[k];
@@ -272,5 +273,5 @@ const Forge = (() => {
     }
     return lines.join("\n")+"\n";
   }
-  return Object.freeze({read,decode,evaluate,json,bvh});
+  return Object.freeze({read,decode,evaluate,edited,fk,json,bvh});
 })();

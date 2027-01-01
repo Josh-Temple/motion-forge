@@ -107,7 +107,7 @@ function drawPose() {
     }
     return;
   }
-  render(pose, camera);
+  render(pose, camera, marked?.index ?? -1);
   drawInset();
 }
 
@@ -304,6 +304,7 @@ function refresh(next, rebuild = false) {
     ((last-first)*clip.dt/speed).toFixed(3)+" 秒";
   el("undo").disabled = !undo.length; el("redo").disabled = !redo.length;
   el("reset").disabled = first === 0 && last === n-1 && speed === 1 && !mirror && !reverse;
+  inspectEdits();
   measure();
   display(rebuild ? frame : clamp(frame, first,last));
 }
@@ -343,7 +344,7 @@ function jointLabel(name) {
 // A session contains edit parameters only. Never serialize the local File or
 // include its name in a link. Discard the old session when the file is replaced.
 function snapshot() {
-  return {edits,undo,redo,frame,angle:topView ? "top" : yaw,follow:el("follow").checked,
+  return {edits,undo,redo,frame,floor:el("floor").value,angle:topView ? "top" : yaw,follow:el("follow").checked,
     joint:Number(el("joint").value),metric:el("metric").value};
 }
 function sessionKey() {
@@ -366,6 +367,7 @@ function settings(config, n, defaultJoint) {
   const manyLegs = id === "quadruped" || id === "tripod";
   const fallback = manyLegs ? "top" : 45;
   const follow = !!pair || id === "turn_run" || id === "sequence" || manyLegs;
+  const floor=params.get("floor");
   return {
     edits:{first:first-1,last:last-1,speed:speed % 5 ? 1 : speed/100,
       mirror:!!clip.reflection && params.get("mirror")==="1",reverse:params.get("reverse")==="1"},
@@ -374,6 +376,7 @@ function settings(config, n, defaultJoint) {
     follow:!!read("follow",0,1,Number(follow)),
     joint:read("joint",0,clip.joints.length-1,defaultJoint),
     metric:params.get("metric")==="speed" ? "speed" : "height",
+    floor:floor==="none" ? "" : floor && Math.abs(Number(floor))<=1e9 ? String(Number(floor)) : undefined,
     undo:[],redo:[]
   };
 }
@@ -445,6 +448,8 @@ async function load(item, file = null, config = null, sequence = null) {
     el("compare").hidden = el("share").hidden = !id;
     el("compare").textContent = pair ? "最初の動作を比較" : ["tripod","quadruped"].includes(id) ?
       "六脚の比較を見る" : "この素材の比較を見る";
+    el("floor").value = state.floor ?? (id ? "0" : "");
+    if (config) el("audit").open=config.get("audit")==="1";
     setFormats();
     el("address").value = "";
     if (!id) {
@@ -498,6 +503,10 @@ function share() {
   query.set("follow",Number(state.follow));
   query.set("joint",state.joint);
   query.set("metric",state.metric);
+  if (el("audit").open) {
+    query.set("audit","1");
+    if (state.floor!=="0" && el("floor").validity.valid) query.set("floor",state.floor || "none");
+  }
   const online = /^https?:$/.test(location.protocol) && !window.libraryBVH;
   const base = online ? location.origin+location.pathname : "https://josh-temple.github.io/motion-forge/studio.html";
   const suffix = pair ? " → "+studies.find(x=>x.id===pair.second).name : "";
@@ -537,13 +546,120 @@ function exportOrigin() {
 function save(asJson) {
   el("save-error").hidden = true;
   try {
-    const name=(sessionKey() || "local")+"-"+(edits.first+1)+"-"+(edits.last+1)+"-edit";
+    const name=takeName();
     if (asJson) download(Forge.json(clip,edits,exportOrigin()),name+".json","application/json");
     else download(Forge.bvh(clip,edits),name+".bvh","text/plain;charset=utf-8");
   } catch (e) {
     el("save-error").textContent = e.message;
     el("save-error").hidden = false;
   }
+}
+
+// Edits are measured in output order. The timeline and contact bands stay in
+// source order, so even a reversed take can be inspected in its original context.
+const readouts = [
+  ["angle_step_max_deg","最大回転差",1,"°"],
+  ["velocity_change_max_m_s","最大速度差",1," m/s"],
+  ["root_speed_peak_m_s","ルート最高速",1," m/s"],
+  ["rest_length_error_max_m","骨長の最大差",1000," mm"],
+  ["slide_mean_m_s","平均滑り",1000," mm/s"],
+  ["slide_peak_m_s","最大滑り",1000," mm/s"],
+  ["float_max_m","支持中の浮き",1000," mm"],
+  ["penetration_max_m","床への侵入",1000," mm"]
+];
+let checkResult=null, marked=null;
+function clearMark() {
+  marked=null;
+  el("marked").hidden=true;
+}
+function readout(value) {
+  if (value<1e-8) return "0";
+  if (value<.001) return "<0.001";
+  return value>=1e5 ? value.toExponential(2) : precision(value);
+}
+function showMeasurement(doc,key,title,scale,unit) {
+  const value=checkResult.metrics[key];
+  const peak=checkResult.peaks[key];
+  const active=peak && value*scale>=.001;
+  const row=document.createElement(active ? "button" : "div");
+  row.id="check-"+key;
+  row.className="bar";
+  const number=document.createElement("b");
+  number.textContent=value===null ? "算出不可" : readout(value*scale)+unit;
+  row.append(title,number);
+  el("measurements").append(row);
+  if (!active) return;
+  // Names of BVH end sites may differ, but their indices are unchanged here.
+  const j=doc.rig.names.indexOf(peak.joint);
+  const name=id ? jointLabel(clip.joints[j].name) : peak.joint;
+  const at=name+"・素材 "+(peak.source_frame+1)+" コマ目";
+  const label=title+" "+number.textContent+"　"+at;
+  row.setAttribute("aria-label",label+"へ移動");
+  row.onclick=()=>{
+    el("joint").value=j;
+    el("metric").value=key.includes("speed") || key.includes("slide") ? "speed" : "height";
+    marked={index:j,row};
+    el("spot").replaceChildren(title+" "+number.textContent,document.createElement("wbr"),"　"+at);
+    el("marked").hidden=false;
+    measure();
+    seek(peak.source_frame);
+    focusSection("stage");
+  };
+}
+function inspectEdits() {
+  clearMark();
+  checkResult=null;
+  if (!el("audit").open) return;
+  const message=el("audit-note");
+  el("measurements").replaceChildren();
+  el("save-report").hidden=el("audit-help").hidden=true;
+  const tracks=Object.keys(sheetForClip()?.tracks ?? {}).length;
+  el("floor-setting").hidden=!tracks;
+  if (el("save-json").disabled) {
+    message.textContent="検査には元の BVH の単位を選んでください。";
+    return;
+  }
+  const input=el("floor");
+  if (tracks && !input.validity.valid) {
+    message.textContent="床の高さを m 単位で入力するか、空欄にしてください。";
+    return;
+  }
+  try {
+    const doc=Forge.edited(clip,edits,exportOrigin());
+    const floor=tracks && input.value!=="" ? input.valueAsNumber : null;
+    checkResult=MotionCheck.measure(doc,floor);
+    checkResult.edit=doc.meta.history.at(-1);
+    for (const peak of Object.values(checkResult.peaks)) {
+      if (peak) peak.source_frame=edits.reverse ? edits.last-peak.frame : edits.first+peak.frame;
+    }
+    const n=checkResult.frames;
+    message.textContent=n+" コマ・"+precision(doc.fps)+" fps。"+
+      (!tracks ? "接地の指定がないため、滑りや床との距離は不明です。" :
+        tracks+" 部位、連続支持 "+checkResult.support_pairs+" 組。"+
+        (floor===null ? "床未指定のため浮きと侵入は不明です。" : ""))+
+      (n<3 ? "速度差の計算には 3 コマ以上必要です。" : "");
+    for (const args of readouts) showMeasurement(doc,...args);
+    el("save-report").hidden=el("audit-help").hidden=false;
+  } catch (e) {
+    message.textContent=e.message;
+  }
+}
+el("audit").ontoggle=()=>{ inspectEdits(); if (clip) drawPose(); };
+el("floor").oninput=()=>{ inspectEdits(); drawPose(); };
+el("return-check").onclick=()=>{
+  const row=marked?.row;
+  clearMark();
+  drawPose();
+  if (row?.isConnected) {
+    row.focus({preventScroll:true});
+    row.scrollIntoView({block:"center"});
+  }
+};
+el("save-report").onclick=()=>{
+  if (checkResult) download(JSON.stringify(checkResult,null,2)+"\n",takeName()+".check.json","application/json");
+};
+function takeName() {
+  return (sessionKey() || "local")+"-"+(edits.first+1)+"-"+(edits.last+1)+"-edit";
 }
 
 function selectPair() {
@@ -788,7 +904,7 @@ el("undo").onclick = () => restore(undo,redo);
 el("redo").onclick = () => restore(redo,undo);
 el("save").onclick = () => save(false);
 el("save-json").onclick = () => save(true);
-el("unit").onchange = () => { setFormats(); measure(); drawChart(); };
+el("unit").onchange = () => { setFormats(); inspectEdits(); measure(); drawChart(); drawPose(); };
 el("compare").onfocus = el("compare").onpointerdown = updateLink;
 el("open").onclick = () => { pause(); el("file").click(); };
 el("file").onchange = e => {

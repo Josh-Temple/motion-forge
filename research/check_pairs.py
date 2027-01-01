@@ -14,6 +14,7 @@ from motion_forge import load
 from motion_forge.authoring import ACTIONS, generate
 from motion_forge.composition import compose
 
+from .check_diagnostics import verify
 from .check_studio import wait
 from .check_viewer import serve
 from .pair_bank import chosen_rows, replay
@@ -84,6 +85,8 @@ def both(page):
 
 def all_pairs(page, folder):
     clips = {k: generate(k) for k in ACTIONS}
+    page.click("#audit summary")
+    page.wait_for_selector("#save-report")
     total, split, worst = 0, 0, 0.0
     for i, ((first, second), base, chosen, _) in enumerate(chosen_rows(), 1):
         page.evaluate("([a,b])=>choosePair(a,b)", [first, second])
@@ -105,6 +108,7 @@ def all_pairs(page, folder):
             actual = load(download(page, "#save", folder))
             worst = max(worst, compare(actual, expected))
             common = load(download(page, "#save-json", folder))
+            verify(download(page, "#save-report", folder), common, 0)
             worst = max(worst, compare(common, expected))
             assert common.sources == expected.sources
             assert common.contacts.keys() == expected.contacts.keys()

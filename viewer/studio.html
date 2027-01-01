@@ -93,6 +93,10 @@
       <output for="seek" id="position" aria-live="off"></output>
       <label><input id="repeat" type="checkbox" checked>繰り返す</label>
     </div>
+    <div class="bar" id="marked" hidden>
+      <span id="spot" role="status"></span>
+      <button id="return-check">検査に戻る</button>
+    </div>
   </section>
   <section class="card" id="edits" aria-labelledby="edit-title">
     <div class="bar">
@@ -135,6 +139,17 @@
       <p class="note" id="format-note"></p>
       <p id="save-error" role="alert" hidden></p>
     </div>
+    <details id="audit">
+      <summary>編集後の検査<span>回転・速度・接地</span></summary>
+      <div id="floor-setting" class="bar" hidden>
+        <label for="floor">床の高さ Y（m）</label>
+        <input type="number" step="any" id="floor" min="-1000000000" max="1000000000" placeholder="未指定">
+      </div>
+      <p class="note" id="audit-note" role="status"></p>
+      <div id="measurements"></div>
+      <p class="note" id="audit-help">矢印のある数値を押すと最大のコマに移動し、関節を橙で示します。自然さや荷重の判定は含みません。</p>
+      <button id="save-report" class="plain">検査レポートを保存</button>
+    </details>
     <p class="note" id="source"></p>
     <div class="related">
       <a id="compare" hidden>この素材の比較を見る</a>
@@ -180,6 +195,7 @@
 <li>ドラッグで角度変更。キーボードはスペースで再生・停止、左右キーでコマ送り。追従はルートの水平移動にカメラを合わせます。グラフ横の小さな姿勢は常に追従し、選んだ関節に橙の点を付けます。カメラと追従はプレビューだけに反映されます。</li>
 <li>速さはコマ間隔を変更します。秒数は先頭から最終コマまでです。逆再生でもタイムラインの番号は素材の順です。力学的な妥当性や接地は補正しません。Blender での読み込み時は出力の fps に合わせてください。</li>
 <li>「JSONを保存」で接地と出典、編集履歴を含む動作を保存し、「BVH・JSONを開く」で再編集できます。手元の BVH に接地情報はありません。手元の JSON は出典や独自の注釈も引き継ぎます。注釈内の時刻は元の素材に対する値です。人に渡す前に内容をご確認ください。</li>
+<li>「編集後の検査」は保存する区間で計算します。回転差は隣り合う局所回転の角度、速度差は 1 コマごとの世界速度ベクトルの差の大きさです。滑りは連続して支持する 2 コマの水平移動から求めます。浮きは支持中、床への侵入は支持指定のある部位の全コマを対象にします。手元の動作には床を仮定しません。必要に応じて床の高さを入力してください。</li>
 <li>この画面を開いている間は素材ごとに編集を保持します。画面移動・再読み込みで消えます。同梱素材は「編集リンク」で範囲や視点を共有できます。手元のファイルは直近の 1 本だけを端末内で扱い、送信・自動保存しません。別のファイルを開く前に保存し、公開前に素材の利用条件を確認してください。</li>
 <li>Y 上、+Z 正面を想定します。読込は BVH 4 MiB、動作の共通 JSON（motion-forge/1）24 MiB、末端込み 256 関節、24,000 コマ、関節数 × コマ数 18 万、BVH のチャンネル数 × コマ数 90 万まで。大きい素材は Python 版で切り出してください。</li>
 </ul>
@@ -208,6 +224,7 @@
 <script src="share.js"></script>
 <script src="bvh.js"></script>
 <script src="exchange.js"></script>
+<script src="diagnostics.js"></script>
 <script src="support.js"></script>
 <script src="stitch.js"></script>
 <script src="studio.js"></script>

@@ -10,7 +10,7 @@ h2{font-size:17px;white-space:nowrap}
 .plain{color:var(--accent);white-space:nowrap;justify-content:center}
 .sources{justify-content:flex-end}
 .sources select{min-width:0;max-width:min(54vw,375px);font-size:16px}
-#workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(342px,32%);gap:18px;align-items:start}
+#workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(342px,32%);grid-template-rows:auto 1fr;gap:18px;align-items:start}
 .card{border:1px solid #c9d5d1;border-radius:14px;background:white;overflow:hidden}
 .tools{padding:9px 14px}
 .tabs{gap:2px}
@@ -313,3 +313,22 @@ html:has(#scope[open]){overflow:hidden}
  #scope .peak{font-size:12px;line-height:1.4;min-height:46px}
  #scope .peak span{display:block;margin-left:0}
 }
+
+#audit{margin-top:13px;border-bottom:0;padding:0}
+#audit summary{padding:12px 0 0;color:var(--accent);min-height:44px}
+#audit summary span{float:right;font-weight:500;font-size:12px;margin:2px 0;color:var(--muted)}
+#floor{width:111px;min-height:42px;font-size:16px;text-align:right}
+#floor-setting{margin:6px 0}
+#audit .note{margin:7px 0 11px}
+#measurements{border-block:1px solid var(--line)}
+#measurements>:is(button,div){width:100%;min-height:45px;font-weight:500;font-size:13px;gap:5px;padding-inline:5px}
+#measurements>*+*{border-top:1px solid #e5eeea}
+#measurements button{color:var(--accent);border-radius:0}
+#measurements b{font-variant-numeric:tabular-nums;text-align:right}
+#measurements button b::after{content:"›";font-size:17px;margin-left:5px}
+#measurements div{color:var(--muted)}
+#save-report{width:100%}
+#marked{background:#faf4ec;color:#793710;margin:0;padding:4px 12px;font-size:13px}
+#spot{overflow-wrap:anywhere;line-height:1.5;text-wrap:balance}
+#return-check{flex:none;font-size:13px;text-decoration:underline;text-underline-offset:3px}
+#scope #marked{display:none}
