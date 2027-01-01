@@ -21,30 +21,56 @@ def _p95(a):
     return _stat(lambda x: np.percentile(x, 95), a)
 
 
+def point_support(
+    heights, fps, floor=0.0, *, clearance=0.035, vertical_speed=0.3, min_seconds=0.06
+):
+    """Estimate a point's low, slow intervals from uniformly sampled heights in metres.
+
+    A marker's effective floor can differ from that of its neighbours. The
+    result describes one point. It does not measure loading or immobility.
+    """
+    y = np.asarray(heights)
+    if (
+        y.ndim != 1
+        or not len(y)
+        or y.dtype.kind not in "iuf"
+        or not np.isfinite(y).all()
+        or isinstance(fps, (bool, np.bool_))
+        or not np.isscalar(fps)
+        or not np.isfinite([fps, floor, clearance, vertical_speed, min_seconds]).all()
+        or fps <= 0
+        or min(clearance, vertical_speed, min_seconds) < 0
+    ):
+        raise ValueError("expected finite heights, positive fps and nonnegative contact settings")
+    y = y.astype(float, copy=False)
+    smoothed = gaussian_filter1d(y, max(0.5, fps * 0.018), mode="nearest")
+    vy = np.gradient(smoothed) * fps if len(y) > 1 else np.zeros(1)
+    # Include equality within a nanometre of FK roundoff at the floor.
+    mask = (y <= floor + clearance + 1e-9) & (abs(vy) <= vertical_speed + 1e-9)
+    for a, b in runs(mask):
+        if b - a < fps * min_seconds:
+            mask[a:b] = False
+    return mask
+
+
 def infer_contacts(
     clip, markers, floor=0.0, *, clearance=0.035, vertical_speed=0.3, min_seconds=0.06
 ):
     """Estimate point contacts independently of horizontal speed to avoid censoring slide."""
     markers = tuple(markers)
-    if (
-        not markers
-        or len(set(markers)) != len(markers)
-        or not np.isfinite([floor, clearance, vertical_speed, min_seconds]).all()
-        or min(clearance, vertical_speed, min_seconds) < 0
-    ):
-        raise ValueError("expected unique markers, finite floor and nonnegative contact settings")
+    if not markers or len(set(markers)) != len(markers):
+        raise ValueError("expected unique markers")
     pos = clip.fk()[0]
     contacts = {}
     for name in markers:
-        y = pos[:, clip.rig.index(name), 1]
-        smoothed = gaussian_filter1d(y, max(0.5, clip.fps * 0.018), mode="nearest")
-        vy = np.gradient(smoothed) * clip.fps if len(y) > 1 else np.zeros(1)
-        # Include equality within a nanometre of FK roundoff at the floor.
-        mask = (y <= floor + clearance + 1e-9) & (abs(vy) <= vertical_speed + 1e-9)
-        for a, b in runs(mask):
-            if b - a < clip.fps * min_seconds:
-                mask[a:b] = False
-        contacts[name] = mask
+        contacts[name] = point_support(
+            pos[:, clip.rig.index(name), 1],
+            clip.fps,
+            floor,
+            clearance=clearance,
+            vertical_speed=vertical_speed,
+            min_seconds=min_seconds,
+        )
     return replace(
         clip,
         contacts=contacts,
