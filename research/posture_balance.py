@@ -188,6 +188,60 @@ def run(action, bounds):
     return rows, plans[index], (clips[0], clips[1], clips[index])
 
 
+def widen(degrees, peaks, half):
+    yield from edits("sit_rise", 22, 0.6, 0, 12, 0)
+    for k in peaks:
+        for side, value in [("Left", degrees), ("Right", -degrees)]:
+            yield (side + "Arm", "Z", value, k - half, k, k + half + 1)
+
+
+def wrist_span(c):
+    wrists = c.fk()[0][:, [c.rig.index(side + "Hand") for side in ("Left", "Right")]]
+    return float(norm(wrists[:, 0] - wrists[:, 1]).max())
+
+
+def sideways(bounds):
+    action = "sit_rise"
+    original = generate(action)
+    first = apply(original, windows(action, *FIRST[action]), "quintic")
+    before = authored(original, original)
+    span = wrist_span(original)
+    data = []
+    plans = []
+    grid = [((100,), 75), ((100,), 90), ((68, 132), 30), ((68, 132), 42), ((68, 132), 54)]
+    for size, (peaks, half) in product((2, 4, 6, 8, 10, 12), grid):
+        plan = list(widen(size, peaks, half))
+        c = apply(original, plan, "quintic")
+        row = dict(
+            action=action,
+            side_deg=size,
+            peaks=" ".join(map(str, peaks)),
+            half_frames=half,
+            base_wrist_span_m=span,
+            wrist_span_m=wrist_span(c),
+            **authored(c, original),
+        )
+        limits = [flags(action, row, before, bounds)]
+        if row["arm_leg_min_m"] < before["arm_leg_min_m"] - 1e-10:
+            limits.append("arm_leg")
+        if row["wrist_span_m"] > 1.15 * span + 1e-10:
+            limits.append("wrist_span")
+        row["flags"] = "|".join(filter(None, limits))
+        data.append(row)
+        plans.append(plan)
+    valid = [i for i, r in enumerate(data) if not r["flags"]]
+
+    def rank(i):
+        row = data[i]
+        return row["side_deg"], row["wrist_span_m"], row["velocity_change_max_m_s"]
+
+    index = min(valid, key=rank, default=None)
+    for i, row in enumerate(data):
+        row["selected"] = int(i == index)
+    plan = plans[index] if index is not None else []
+    return data, plan, (original, first, apply(original, plan, "quintic"))
+
+
 def read_bounds():
     with Path("reports/profiles.csv").open(encoding="utf8") as f:
         return {
@@ -216,6 +270,17 @@ def main():
         results.extend(rows)
         print(action, len(rows), "feasible", sum(not r["flags"] for r in rows[2:]), flush=True)
         print(next(r for r in rows if r["selected"]), keys, flush=True)
+        if action == "sit_rise":
+            third, keys, clips = sideways(bounds)
+            write_rows(args.out / "posture_sideways.csv", third)
+            print(
+                "sideways",
+                len(third),
+                "feasible",
+                sum(not r["flags"] for r in third),
+                keys,
+                flush=True,
+            )
         plans[action] = keys
         if args.examples and keys:
             from .check_video import verify_board

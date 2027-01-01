@@ -17,3 +17,5 @@ CMU Graphics Lab 収録、Bruce Hahne による BVH 変換、[固定ミラー](h
 [swing.mp4](swing.mp4) は遊脚の補正について、走行・跳躍・立て直しを各 40 コマで比較。左が自作 B、右が補正案。この追加例は 60 fps。[追試結果](../../research/SWING.md) を参照。
 
 [turn_run.mp4](turn_run.mp4) は [同じ制作指示](../../examples/turn_run.plan.json) からの自作 2 案。振り向きから走行減速へ移る 4.75〜6.75 秒を 60 fps の同じ時刻で比較した。左は 0.30 秒の位置補間、右は 0.60 秒の水平速度補間と踵の調整。[判定条件と失敗例](../../research/SEQUENCES.md) を参照。
+
+`posture_sit_rise.mp4` と `posture_notice_turn.mp4` は [局所回転の追加実験](../../research/POSTURE.md)。自作 B、最初の案、分担後の案を同時刻で比較。60 fps。公開サイトでは [関節編集の ZIP](https://josh-temple.github.io/motion-forge/downloads/motion-forge-posture.zip) に同梱。

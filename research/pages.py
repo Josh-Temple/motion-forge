@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 
 from motion_forge.authoring import ACTIONS
 
-from . import handoff, library, reel
+from . import handoff, library, posture_kit, reel
 from .viewer import ASSETS, EXTRA_VIDEOS
 
 PAGES = ("index.html", "studio.html", "review.html")
@@ -33,6 +33,7 @@ STATIC = (
 REEL = "downloads/motion-forge-comparison.mp4"
 BLEND = "downloads/motion-forge-swing.blend"
 BUNDLE = "downloads/motion-forge-assets.zip"
+POSTURE = "downloads/motion-forge-posture.zip"
 REPO = "https://github.com/Josh-Temple/motion-forge/blob/"
 VIDEOS = tuple(f"media/{name}.mp4" for name in (*ACTIONS, *EXTRA_VIDEOS))
 PAIRS = tuple(f"pairs/{name}.json" for name in ACTIONS)
@@ -47,6 +48,7 @@ ALLOW = frozenset(
         REEL,
         BLEND,
         BUNDLE,
+        POSTURE,
         ".nojekyll",
         "assets/README.md",
         "media/README.md",
@@ -88,7 +90,7 @@ def inspect(root):
     links.close()
     if links.paths - files:
         raise ValueError(f"broken project links: {sorted(links.paths - files)}")
-    if set((*STATIC, *PAGES, REEL, BLEND, BUNDLE)) - links.paths:
+    if set((*STATIC, *PAGES, REEL, BLEND, BUNDLE, POSTURE)) - links.paths:
         raise ValueError("missing navigation or download")
     for name in ("media/README.md", "assets/README.md"):
         if "](../" in (root / name).read_text("utf-8"):
@@ -127,6 +129,7 @@ def assemble(root, revision):
     reel.package(root / REEL, root / "media")
     library.library(root / BLEND, report=None, swing=True)
     handoff.package(root / BUNDLE)
+    posture_kit.package(root / POSTURE)
     return inspect(root)
 
 
@@ -150,6 +153,7 @@ def source_revision():
         *MOTIONS,
         "assets/README.md",
         *(str(path) for path in handoff.REFERENCES.values()),
+        *(str(path) for path in posture_kit.INPUTS.values()),
     ]
     subprocess.run(
         ["git", "ls-files", "--error-unmatch", "--", *required],

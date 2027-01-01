@@ -12,7 +12,8 @@ from .check_flow import check
 from .check_pairs import both, download, joined
 from .check_viewer import ready, serve
 from .handoff import verify_archive
-from .pages import BLEND, BUNDLE, REEL, inspect
+from .pages import BLEND, BUNDLE, POSTURE, REEL, inspect
+from .posture_kit import verify as verify_kit
 
 
 def downloads(page, root, url, tmp):
@@ -25,7 +26,7 @@ def downloads(page, root, url, tmp):
     assert not any("/downloads/" in address for address in requests)
     page.click("#files summary")
     assert not any("/downloads/" in address for address in requests)
-    for path in (BLEND, REEL, BUNDLE):
+    for path in (BLEND, REEL, BUNDLE, POSTURE):
         with page.expect_download() as saved:
             page.click(f'#files a[href="{path}"]')
         target = tmp / Path(path).name
@@ -34,6 +35,8 @@ def downloads(page, root, url, tmp):
         assert target.read_bytes() == (root / path).read_bytes()
         if path == BUNDLE:
             verify_archive(target)
+        elif path == POSTURE:
+            verify_kit(target)
     page.click('.top a[href="review.html"]')
     page.click("#begin")
     page.wait_for_function("source.readyState>=2")

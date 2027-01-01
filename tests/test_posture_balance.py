@@ -58,3 +58,43 @@ def test_second_pass_keeps_rejected_seating_rows_and_all_ten_trials():
         ("Neck", "Y", 10, 19, 55, 92),
         ("Head", "Y", 10, 19, 55, 92),
     ]
+
+
+def test_final_postures_match_the_reproducible_recipes():
+    import json
+
+    from research.posture_balance import read_bounds, run, sideways
+
+    bounds = read_bounds()
+    expected = json.loads(Path("examples/posture.json").read_text("utf-8"))
+    seat, keys, clips = sideways(bounds)
+    assert len(seat) == 30 and sum(not r["flags"] for r in seat) == 17
+    (picked,) = (r for r in seat if r["selected"])
+    assert 0.14 < picked["wrist_knee_min_m"] < 0.141 and picked["side_deg"] == 4
+    assert picked["arm_leg_min_m"] > 0.0628 and picked["head_chest_max_deg"] < 40
+    assert picked["wrist_span_m"] < 1.01 * picked["base_wrist_span_m"]
+    assert [list(t) for t in keys] == expected["sit_rise"]
+    for a, b in zip(clips[0].contacts.values(), clips[-1].contacts.values(), strict=True):
+        assert np.array_equal(a, b)
+    turns, keys, _ = run("notice_turn", bounds)
+    assert [list(t) for t in keys] == expected["notice_turn"]
+    (picked,) = (r for r in turns if r["selected"])
+    assert 0.05 < picked["head_lead_s"] < 0.1
+    assert 174 < picked["head_yaw_span_deg"] < 175
+
+
+def test_kit_is_restricted_to_authored_material(tmp_path, monkeypatch):
+    from zipfile import ZipFile
+
+    from research import posture_kit
+
+    monkeypatch.setattr(posture_kit, "verify_board", lambda *_: None)
+    p = tmp_path / "test.zip"
+    posture_kit.package(p)
+    with ZipFile(p, "a") as archive:
+        assert len(archive.namelist()) == 9
+        archive.writestr("unexpected.csv", b"no")
+    with pytest.raises(ValueError, match="unexpected"):
+        posture_kit.verify(p)
+    with pytest.raises(ValueError, match="new ZIP"):
+        posture_kit.package(p)
