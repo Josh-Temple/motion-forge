@@ -118,6 +118,60 @@ def _level_heels(c, start, stop):
     )
 
 
+def _sole_depth(c, xyz):
+    markers = [c.rig.index(k) for s in SUPPORTS for k in (s.marker, *s.sole)]
+    return float(max(0, -xyz[:, markers, 1].min()))
+
+
+def _check_edited_feet(clip):
+    """Recheck the whole retimed source, before any blend. Do not shift contact labels."""
+    xyz = clip.fk()[0]
+    floating = max(
+        (
+            float(xyz[mask, clip.rig.index(key), 1].max())
+            for key, mask in clip.contacts.items()
+            if mask.any()
+        ),
+        default=0.0,
+    )
+    if floating <= 1e-4:
+        return clip, None
+    corrected, rotation = _level_heels(clip, 0, len(clip))
+    if corrected is None:
+        return clip, dict(accepted=False, initial_float_m=floating, rejected=["no_small_tilt"])
+    proposal = stabilize(corrected, SUPPORTS, preserve_swing=True)
+    changed = proposal.fk()[0]
+    before, after = quality(clip), quality(proposal)
+    distance = float(norm(changed - xyz).max())
+    reasons = []
+    if distance > 0.001:
+        reasons.append("edit_over_1mm")
+    if any(not np.array_equal(clip.contacts[k], proposal.contacts[k]) for k in clip.contacts):
+        reasons.append("changed_support")
+    if after["float_max_m"] is None or after["float_max_m"] > 1e-4:
+        reasons.append("support_float")
+    if after["slide_mean_m_s"] is None or after["slide_mean_m_s"] > 1e-5:
+        reasons.append("support_slip")
+    if _sole_depth(proposal, changed) > 1e-4:
+        reasons.append("sole_penetration")
+    for key in ("angle_step_max_deg", "angular_accel_peak_deg_s2", "root_accel_peak_m_s2"):
+        if after[key] > 1.05 * before[key] + 1e-7:
+            reasons.append(key)
+    if (
+        norm(np.diff(changed, n=2, axis=0)).max()
+        > 1.05 * norm(np.diff(xyz, n=2, axis=0)).max() + 1e-9
+    ):
+        reasons.append("velocity_change")
+    return (clip if reasons else proposal), dict(
+        accepted=not reasons,
+        rejected=reasons,
+        initial_float_m=floating,
+        proposed_float_m=after["float_max_m"],
+        max_edit_m=distance,
+        heel_level=rotation,
+    )
+
+
 def _options(prefix, a, b, sizes, stills, hold):
     yaw = _heading(prefix)
     limits = source_peaks(a, b)
@@ -171,7 +225,7 @@ def _options(prefix, a, b, sizes, stills, hold):
     )
 
 
-def _assemble(plan, clips):
+def _assemble(plan, clips, *, max_step_deg=None):
     fps = plan["fps"]
     steps = plan["steps"]
     stills, decisions = [], []
@@ -218,8 +272,7 @@ def _assemble(plan, clips):
             dict(start=first, stop=last + 1, seconds=(last - first) / fps, max_drift_m=drift)
         )
 
-    markers = [out.rig.index(k) for s in SUPPORTS for k in (s.marker, *s.sole)]
-    penetration = float(max(0, -xyz[:, markers, 1].min()))
+    penetration = _sole_depth(out, xyz)
     if penetration > 1e-4:
         warnings.append("sole_penetration")
     if any(step["action"] == "carry" for step in steps) and len(steps) > 1:
@@ -227,6 +280,18 @@ def _assemble(plan, clips):
     measurements = quality(out)
     if measurements["slide_mean_m_s"] is not None and measurements["slide_mean_m_s"] > 1e-5:
         warnings.append("support_slip")
+    floating = measurements["float_max_m"]
+    if (
+        floating is not None
+        and floating > 1e-4
+        and not any("support_float" in record["final_warnings"] for record in decisions)
+    ):
+        warnings.append("support_float")
+    gaps = short_swings(out, 0, len(out))
+    if gaps and not any("short_swing" in record["final_warnings"] for record in decisions):
+        warnings.append("short_swing")
+    if max_step_deg is not None and measurements["angle_step_max_deg"] > max_step_deg:
+        warnings.append("angle_step_max_deg")
     summary = dict(
         plan=plan,
         segments=segments,
@@ -243,6 +308,8 @@ def _assemble(plan, clips):
         ],
         warnings=warnings,
     )
+    if max_step_deg is not None:
+        summary["max_step_deg"] = max_step_deg
     out = out.edited(
         "assemble motion plan",
         meta={
@@ -256,13 +323,27 @@ def _assemble(plan, clips):
         **summary,
         decisions=decisions,
         quality=measurements,
+        short_swings=gaps,
         sole_penetration_max_m=penetration,
     )
     return out, audit
 
 
-def compose(plan):
+def compose(plan, *, max_step_deg=None):
     """Return the authored clip and an audit. Nothing is downloaded or written."""
     plan = validate(plan)
-    clips = [_author(step, plan["fps"]) for step in plan["steps"]]
-    return _assemble(plan, clips)
+    if max_step_deg is not None and (
+        type(max_step_deg) not in (int, float) or not 0 < max_step_deg <= 180
+    ):
+        raise ValueError("max_step_deg must be in (0, 180]")
+    clips, checks = [], []
+    for i, step in enumerate(plan["steps"], 1):
+        clip = _author(step, plan["fps"])
+        if step["speed"] != 1 or step["stride"] != 1:
+            clip, check = _check_edited_feet(clip)
+            if check:
+                checks.append(dict(step=i, **check))
+        clips.append(clip)
+    result, audit = _assemble(plan, clips, max_step_deg=max_step_deg)
+    audit["edited_supports"] = checks
+    return result, audit

@@ -78,6 +78,8 @@ motion-forge render .local/turn-run.json --view all --human --fps 60 -o .local/t
 
 `plan` は [決められた語彙](research/SEQUENCES.md#指示の書き方) を [編集可能な JSON](examples/turn_run.plan.json) に変換する。一般の会話文、新しい動作や道具の解釈には対応しない。`compose` は人型の自作動作を生成し、接続候補を比較して [選択内容](reports/turn_run.json) を残す。1 回で行うには `motion-forge compose --text '歩く→振り向く' --audit .local/join-audit.json -o .local/short.json`。指定した `--require-clean` は警告時に検査結果だけを書き、非ゼロで終了する。警告なしでも表現の自然さや衝突は目で確かめる。
 
+出力側の 1 コマの回転上限が決まっていれば、例えば `compose` に `--max-step-deg 30` を追加できる。自動減速は行わない。[速度・歩幅と 6 種類の FPS の比較](research/SEQUENCES.md#全体検査と速度編集後の再検査) を参照。
+
 ### 実測例と照合する
 
 `report --study 動作名` は、[同系の実測範囲](reports/profiles.csv) に対して、入力の値、最小、中央値、最大、試行数と位置関係を JSON の study.features に出す。日本語検索では `motion-forge search 拾う --kind measured` のように指定する。比較するときは表の CLI 名を使う。

@@ -143,7 +143,7 @@ def _run(args):
             plan = json.loads(Path(args.plan).read_text(encoding="utf-8-sig"))
         else:
             plan = parse_plan(args.text)
-        c, audit = compose(plan)
+        c, audit = compose(plan, max_step_deg=args.max_step_deg)
         if args.require_clean and audit["warnings"]:
             _output(audit, args.audit)
             raise ValueError("composition has warnings, motion was not written")
@@ -346,6 +346,11 @@ def parser():
             source.add_argument("--plan", help="read a motion-forge-plan/1 JSON file")
             source.add_argument("--text", help="plan and compose with defaults in one step")
             s.add_argument("--audit", help="write decisions as JSON, default stdout")
+            s.add_argument(
+                "--max-step-deg",
+                type=_finite,
+                help="warn when any local joint rotation exceeds this many degrees in one frame",
+            )
             s.add_argument(
                 "--require-clean",
                 action="store_true",

@@ -260,3 +260,81 @@ def test_sampling_rates_compare_the_same_authored_pairs(tmp_path):
     incomplete.write_text("\n".join(trials.read_text("utf-8").splitlines()[:3]), "utf-8")
     with pytest.raises(ValueError, match="incomplete trial data"):
         read_trials(incomplete)
+
+
+def test_mild_heel_error_after_retiming_is_checked_before_any_join():
+    from motion_forge.composition import _author
+
+    plan = parse("ゆっくり振り向く", fps=24)
+    initial = _author(plan["steps"][0], 24)
+    final, audit = compose(plan)
+    (check,) = audit["edited_supports"]
+    assert check["accepted"] and check["step"] == 1
+    assert check["initial_float_m"] > 1e-4 and audit["quality"]["float_max_m"] < 1e-5
+    assert check["max_edit_m"] < 0.001
+    assert not audit["warnings"] and not audit["decisions"]
+    for key in initial.contacts:
+        np.testing.assert_array_equal(initial.contacts[key], final.contacts[key])
+
+
+def test_warnings_cover_entire_motion_and_preserve_audited_limits(tmp_path):
+    from motion_forge.composition import _assemble, _check_edited_feet
+
+    plan = parse("歩く")
+    step = generate("walk_stop")
+    step.translations[:, 0, 1] += 0.02
+    out, check = _check_edited_feet(step)
+    assert out is step and check["rejected"]
+    _, result = _assemble(plan, [step])
+    assert "support_float" in result["warnings"]
+    _, gaps = compose(parse("2倍つまずく"))
+    assert "short_swing" in gaps["warnings"] and gaps["short_swings"]
+    for bad in (0, -1, 181, True, "20", float("nan")):
+        with pytest.raises(ValueError, match="max_step_deg"):
+            compose(plan, max_step_deg=bad)
+    output = tmp_path / "output.json"
+    source = tmp_path / "fast.json"
+    report = tmp_path / "details.json"
+    source.write_text(json.dumps(parse("2倍走る", fps=30)), "utf-8")
+    with pytest.raises(SystemExit):
+        main(
+            [
+                "compose",
+                "--plan",
+                str(source),
+                "--max-step-deg",
+                "30",
+                "--require-clean",
+                "--audit",
+                str(report),
+                "-o",
+                str(output),
+            ]
+        )
+    assert not output.exists()
+    audit = json.loads(report.read_text("utf-8"))
+    assert audit["max_step_deg"] == 30 and audit["quality"]["angle_step_max_deg"] > 44
+    assert "angle_step_max_deg" in audit["warnings"]
+    clip, good = compose(parse("2倍走る", fps=60), max_step_deg=30)
+    assert "angle_step_max_deg" not in good["warnings"]
+    assert clip.meta["sequence"]["max_step_deg"] == 30
+
+
+def test_six_rate_edit_screen_tracks_the_full_sampled_motion():
+    from research.sampling import RATES, SETTINGS
+    from research.viewer import read
+
+    rows = read("sampling")
+    assert len(rows) == len(RATES) * len(ACTIONS) * len(SETTINGS) == 660
+    assert len({(r["fps"], r["action"], r["speed"], r["stride"]) for r in rows}) == len(rows)
+    corrected = [r for r in rows if r["heel"]]
+    assert len(corrected) == 12
+    assert {r["action"] for r in corrected} == {"notice_turn"}
+    assert {int(r["fps"]) for r in corrected} == {24, 25}
+    assert all(r["heel"] == "accepted" and float(r["before_float_mm"]) > 0.1 for r in corrected)
+    assert max(float(r["final_float_mm"]) for r in corrected) < 0.0022
+    assert max(float(r["final_float_mm"]) for r in rows) <= 0.1
+    assert max(float(r["max_move_mm"]) for r in rows) < 0.166
+    assert sum("angle_step_max_deg" in r["warnings"] for r in rows) == 22
+    assert sum("short_swing" in r["warnings"] for r in rows) == 5
+    assert all(float(r["floor_mm"]) < 1e-5 and float(r["slide_mm_s"]) < 1e-5 for r in rows)
