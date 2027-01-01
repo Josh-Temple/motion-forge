@@ -43,10 +43,14 @@ function heading() {
   el("current").value = index;
   [...el("list").children].forEach((b,i) => pressed(b,i===index));
   for (const id of ["observations","files","stamp","metrics","sequence","joins","elbows","swing",
-                     "tripod","turn_run","further","edit","share","source-label","blind"]) {
+                     "tripod","turn_run","further","stitch","edit","share","source-label","blind"]) {
     el(id).hidden = masked;
   }
   el("bvh-row").hidden = !!window.clips;
+  for (const panel of [movie,el("duo")]) {
+    if (masked) panel.removeAttribute("aria-describedby");
+    else panel.setAttribute("aria-describedby","notes");
+  }
   if (masked) {
     extras.forEach(v => v.pause());
     if (location.hash && ordinary) history.replaceState(null,"",location.pathname+location.search);
@@ -60,6 +64,9 @@ function editorLink() {
   const href = el("mask").checked ? editor : editor+suffix;
   studio.setAttribute("href",href);
   el("edit").setAttribute("href",href);
+  const next = studies[index].id==="run_brake" ? "walk_stop" : "run_brake";
+  el("stitch").setAttribute("href",el("mask").checked ? editor :
+    editor+"#motion="+studies[index].id+"&next="+next);
 }
 function drawPair() {
   if (grid || track !== 4 || movie.readyState < 2) return;
