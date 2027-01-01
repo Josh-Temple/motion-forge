@@ -332,3 +332,48 @@ html:has(#scope[open]){overflow:hidden}
 #spot{overflow-wrap:anywhere;line-height:1.5;text-wrap:balance}
 #return-check{flex:none;font-size:13px;text-decoration:underline;text-underline-offset:3px}
 #scope #marked{display:none}
+
+/* Local joint edits. The two small views use the same angle and scale. */
+#turns{border-bottom:0;margin:0;padding:0}
+#turns summary{min-height:44px;padding:11px 0;color:var(--accent)}
+#turn-count{float:right;font-size:12px;font-weight:500;color:var(--muted);margin-top:2px}
+#turns .note{margin:0 0 10px}
+#turn-example{width:100%;color:#075447;background:var(--mint);border:0;margin-bottom:10px}
+#turns #turn-status{color:var(--accent);font-weight:550}
+#turns #turn-status[data-warning],#turn-error{color:#87360f;background:#fff2e6;border-radius:7px;padding:8px 10px;font-size:13px;overflow-wrap:anywhere}
+#turn-actions,.turn-apply{display:flex;gap:6px;margin:4px 0 12px}
+#turn-compare,#turn-add{flex:1;padding-inline:4px}
+#turns details{margin:0;padding:0;border-bottom:0}
+#turns details summary{font-size:13px}
+#turn-rows{margin-bottom:8px;max-height:221px;overflow-y:auto}
+#turn-rows .bar{gap:2px;border-top:1px solid #e2ede9}
+#turn-rows button{font-size:13px;color:var(--accent);min-width:44px}
+#turn-rows button:first-child{min-width:0;text-align:left;overflow-wrap:anywhere;flex:1;padding:5px}
+#turn-rows span{display:block;font-size:12px;color:var(--muted);font-weight:450}
+#turn-rows button:last-child{color:#92431d}
+#turns select,#turns input[type=number]{width:100%;font-size:16px;padding-inline:5px;min-width:0;min-height:44px}
+#turns input[type=number]{text-align:center;cursor:text}
+#turns label{font-size:13px;color:var(--muted)}
+.turn-pair,.turn-frames{display:grid;gap:6px}
+.turn-pair{grid-template-columns:minmax(0,1fr) 78px}
+.turn-frames{grid-template-columns:repeat(3,minmax(0,1fr))}
+:is(.turn-frames,.turn-pair) label{min-width:0;flex-direction:column;align-items:flex-start;gap:4px}
+.turn-angle{margin:6px 0;font-size:13px;gap:7px}
+.turn-angle label:last-child{width:78px;gap:2px}
+#turns #turn-view{width:94px;padding-inline:8px;font-size:14px}
+.turn-align button{padding-inline:3px;min-height:42px;color:var(--accent);font-size:13px}
+#turn-draft{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));background:var(--paper);border:1px solid var(--line);border-radius:10px}
+#turn-draft>div+div{border-left:1px solid var(--line)}
+#turn-draft span{display:block;font-size:12px;color:var(--muted);padding:5px 6px 0;text-align:center}
+#turn-draft canvas{height:150px;cursor:default}
+#turn-draft:has(#turn-error:not([hidden]))>div{display:none}
+#turn-draft #turn-error{grid-column:1/-1;margin:0;display:flex;align-items:center;min-height:174px;line-height:1.8}
+#turn-frame{font-size:13px;font-variant-numeric:tabular-nums}
+#turns #turn-help{font-size:12px}
+#scope[data-turns] #join-area,#scope[data-dual] #marked{display:none}
+@media(max-width:365px){
+ #turns summary{font-size:13px}
+ #turn-count{font-size:11px}
+ .turn-align button{font-size:12px}
+ #turn-actions button,.turn-apply button{font-size:13px}
+}

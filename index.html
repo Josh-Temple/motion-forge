@@ -6,10 +6,10 @@
 <meta name="theme-color" content="#142d2b">
 <title>Motion Forge · 動作比較</title>
 <meta name="description" content="10 動作の実測と自作 A・B を同じ時刻と視点で比較。スマホでコマ送り、計測ピークへの移動、BVH の編集ができます。">
-<link rel="stylesheet" href="site.css?v=b484b2f202d9">
-<link rel="stylesheet" href="player.css?v=b484b2f202d9">
+<link rel="stylesheet" href="site.css?v=5d1cb87b572d">
+<link rel="stylesheet" href="player.css?v=5d1cb87b572d">
 </head>
-<body data-published data-revision="b484b2f202d9d4fe0b5b04c06d1f6fc088a3a3ea" data-assets="assets/">
+<body data-published data-revision="5d1cb87b572d2c964c376ea26ac26a5e71f4fa56" data-assets="assets/">
 <header class="top"><div>
 <span class="brand" lang="en"><svg class="logo" viewBox="0 0 36 36" aria-hidden="true"><path d="M4 25 11 10l7 16 7-16 7 15"/><g fill="#142d2b"><circle cx="11" cy="10" r="3"/><circle cx="25" cy="10" r="3"/><circle cx="18" cy="26" r="3"/></g></svg>Motion Forge</span>
 <span class="tag">PHASE 01</span>
@@ -72,8 +72,9 @@
 <div class="download-row"><a href="downloads/motion-forge-comparison.mp4" download>全 10 動作の比較映像 ↓</a><span>MP4　29.1 秒 ／ 4.2 MB</span></div>
 <div class="download-row"><a href="downloads/motion-forge-swing.blend" download>Blender 用ライブラリ ↓</a><span>自作 17 アクション ／ 1.2 MB</span></div>
 <div class="download-row"><a href="downloads/motion-forge-assets.zip" download>自作 14 本をまとめて保存 ↓</a><span>ZIP　BVH ・ JSON ・ GLB</span></div>
+<div class="download-row"><a href="downloads/motion-forge-posture.zip" download>関節の編集例 2 本 ↓</a><span>ZIP　比較 MP4 ・ BVH ・ JSON ・ CSV</span></div>
 </div>
-<p>接地と出典を残すには「B を編集」から「JSONを保存」を選びます。BVH には接地の注釈がありません。実測を含む映像は<a href="https://github.com/Josh-Temple/motion-forge/blob/b484b2f202d9d4fe0b5b04c06d1f6fc088a3a3ea/docs/SOURCES.md">出典と利用条件</a>をご確認ください。</p>
+<p>接地と出典を残すには「B を編集」から「JSONを保存」を選びます。BVH には接地の注釈がありません。実測を含む映像は<a href="https://github.com/Josh-Temple/motion-forge/blob/5d1cb87b572d2c964c376ea26ac26a5e71f4fa56/docs/SOURCES.md">出典と利用条件</a>をご確認ください。</p>
 </details>
 <details id="observations"><summary>観察のポイント</summary><div id="notes"></div></details>
 <details id="metrics"><summary>計測結果</summary><table>
@@ -84,6 +85,7 @@
 <tbody id="events"></tbody></table>
 <p>時刻を押すと、その列で速度が最大になる瞬間に近いコマに移動します。足滑りは推定した支持区間内で比べ、動きがごく小さい場合は「−」で示します。元の標本と 30 fps の動画に時間差があります。</p>
 <p><a id="audit-link" href="studio.html">B の接地計画と回転を検査する →</a>　編集画面では自作の支持予定を使い、選んだ区間だけを再計算します。</p>
+<p>関節の角度を変えた例　<a href="studio.html#motion=sit_rise&amp;pose=1&amp;frame=147&amp;view=side&amp;compare=1">座るときの前傾</a>　<a href="studio.html#motion=notice_turn&amp;pose=1&amp;frame=56&amp;view=oblique&amp;compare=1">振り向きの深さ</a></p>
 </details>
 <h2 class="more" id="further">追加の比較　<span>自作モーション</span></h2>
 <details id="sequence">
@@ -97,7 +99,7 @@
 <p>歩いて止まり、0.5 秒静止してから左右反転した振り向き、1.2 倍速の走行減速へ。全身の動きから同じ 4.75〜6.75 秒を抜き出し、上から正面・側面・斜めの順に 60 fps で並べました。</p>
 <video id="run-start" muted playsinline controls loop preload="none" aria-label="振り向きから走行、左が固定の補間、右が自動選択"></video>
 <p>左は 0.30 秒かけて位置を補間。右は 0.60 秒の水平速度の補間と足首の微調整を選んだ結果です。右は早めに走り出し、全体は 7.35 秒から 7.05 秒に短くなります。肘と一歩目がいつ動くかを見比べてください。</p>
-<p><a id="download-run-start" download="turn_run.mp4">比較 MP4 ↓</a>　<a href="studio.html#motion=turn_run&frame=314">この接続を編集</a>　<a href="https://github.com/Josh-Temple/motion-forge/blob/b484b2f202d9d4fe0b5b04c06d1f6fc088a3a3ea/research/SEQUENCES.md">合成と検査の手順</a></p>
+<p><a id="download-run-start" download="turn_run.mp4">比較 MP4 ↓</a>　<a href="studio.html#motion=turn_run&frame=314">この接続を編集</a>　<a href="https://github.com/Josh-Temple/motion-forge/blob/5d1cb87b572d2c964c376ea26ac26a5e71f4fa56/research/SEQUENCES.md">合成と検査の手順</a></p>
 </details>
 <details id="joins">
 <summary>接続の検証　次の動作の冒頭を残すか</summary>
@@ -156,17 +158,17 @@
 <a href="https://github.com/una-dinosauria/cmu-mocap/blob/09a07f54f3bbb58797325f009282d0b2048a2871/READMEFIRST.txt#L169-L183">使用条件</a>。T ポーズを除外し、初期位置・向き・床をそろえて抜粋、棒画に投影しました。</p>
 <p lang="en">The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.</p>
 </details>
-<div class="f-links"><a href="https://github.com/Josh-Temple/motion-forge/tree/b484b2f202d9d4fe0b5b04c06d1f6fc088a3a3ea">コードと使い方</a>
-<a href="https://github.com/Josh-Temple/motion-forge/blob/b484b2f202d9d4fe0b5b04c06d1f6fc088a3a3ea/docs/REPORT.md">検証報告</a>
-<a href="https://github.com/Josh-Temple/motion-forge/blob/b484b2f202d9d4fe0b5b04c06d1f6fc088a3a3ea/docs/KNOWLEDGE.md">技術知見</a></div></footer>
+<div class="f-links"><a href="https://github.com/Josh-Temple/motion-forge/tree/5d1cb87b572d2c964c376ea26ac26a5e71f4fa56">コードと使い方</a>
+<a href="https://github.com/Josh-Temple/motion-forge/blob/5d1cb87b572d2c964c376ea26ac26a5e71f4fa56/docs/REPORT.md">検証報告</a>
+<a href="https://github.com/Josh-Temple/motion-forge/blob/5d1cb87b572d2c964c376ea26ac26a5e71f4fa56/docs/KNOWLEDGE.md">技術知見</a></div></footer>
 <dialog id="share-dialog" aria-labelledby="share-title">
 <form method="dialog"><div class="flex"><h2 id="share-title">このコマを共有</h2><button aria-label="閉じる" value="close">×</button></div></form>
 <p id="share-caption"></p><input id="address" readonly aria-label="共有用のリンク">
 <p id="copied" role="status"></p>
 <div class="flex"><button class="primary" id="copy">リンクをコピー</button><button id="native" hidden>端末で共有</button></div>
 </dialog>
-<script src="data.js?v=b484b2f202d9"></script>
-<script src="share.js?v=b484b2f202d9"></script>
-<script src="player.js?v=b484b2f202d9"></script>
+<script src="data.js?v=5d1cb87b572d"></script>
+<script src="share.js?v=5d1cb87b572d"></script>
+<script src="player.js?v=5d1cb87b572d"></script>
 </body>
 </html>

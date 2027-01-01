@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#142d2b">
-<meta name="description" content="自作モーションをつないで比較。手元の BVH や Motion Forge の JSON も端末内で編集できます。接地と出典を残すには JSON で保存します。">
+<meta name="description" content="動作をつなぐ、関節の角度を変える、編集前後を並べて比べる。手元の BVH や Motion Forge の JSON も端末内で編集できます。">
 <title>Motion Forge · モーション編集</title>
-<link rel="stylesheet" href="site.css?v=b484b2f202d9">
-<link rel="stylesheet" href="studio.css?v=b484b2f202d9">
+<link rel="stylesheet" href="site.css?v=5d1cb87b572d">
+<link rel="stylesheet" href="studio.css?v=5d1cb87b572d">
 </head>
-<body data-published data-revision="b484b2f202d9d4fe0b5b04c06d1f6fc088a3a3ea" data-assets="assets/">
+<body data-published data-revision="5d1cb87b572d2c964c376ea26ac26a5e71f4fa56" data-assets="assets/">
 <header class="top"><div>
 <span class="brand" lang="en"><svg class="logo" viewBox="0 0 36 36" aria-hidden="true"><path d="M4 25 11 10l7 16 7-16 7 15"/><g fill="#142d2b"><circle cx="11" cy="10" r="3"/><circle cx="25" cy="10" r="3"/><circle cx="18" cy="26" r="3"/></g></svg>Motion Forge</span>
 <span class="tag">PHASE 01</span>
@@ -46,11 +46,11 @@
     <summary><span id="difference"></span>　<span>計測と計画</span></summary>
     <p id="join-stats"></p>
     <p>2 本の元の動作と、あらかじめ検査した接続部分の変更を組み合わせます。速度差は、重複区間と前後 0.1 秒で関節の移動速度が 1 コマでどれだけ変わったかの最大値です。小さいほど最大の変化が緩やかです。自然さは映像で確認します。</p>
-    <p>数値と制作計画は追加編集前の値です。範囲・速さ・左右反転・逆再生は各案で別々に編集し、下の BVH または JSON の保存で反映できます。</p>
+    <p>数値と制作計画は追加編集前の値です。範囲・速さ・左右反転・逆再生・関節の角度は各案で別々に編集し、下の BVH または JSON の保存で反映できます。</p>
     <div class="join-links">
       <button class="plain" id="join-peak">速度差の最大へ</button>
       <button class="plain" id="save-plan">制作計画を保存</button>
-      <a href="https://github.com/Josh-Temple/motion-forge/blob/b484b2f202d9d4fe0b5b04c06d1f6fc088a3a3ea/research/SEQUENCES.md">検査の手順</a>
+      <a href="https://github.com/Josh-Temple/motion-forge/blob/5d1cb87b572d2c964c376ea26ac26a5e71f4fa56/research/SEQUENCES.md">検査の手順</a>
     </div>
   </details>
 </section>
@@ -123,6 +123,58 @@
       <label><input type="checkbox" id="reverse">逆再生</label>
     </div>
     <p id="unsupported" class="note" hidden>左右反転は、Left / Right という接頭辞で対になった左右対称の骨格で使えます。</p>
+    <details id="turns">
+      <summary>関節を動かす<span id="turn-count"></span></summary>
+      <p class="note" id="turn-intro">指定した区間で角度を足し、元の動きに戻します。</p>
+      <button id="turn-example" class="plain" hidden></button>
+      <p id="turn-status" class="note" role="status" hidden></p>
+      <div id="turn-actions" hidden>
+        <button id="turn-compare" class="primary" aria-haspopup="dialog">回転の前後を比較</button>
+        <button id="turn-clear" class="plain" aria-label="追加した関節回転をすべて外す">全解除</button>
+      </div>
+      <details id="turn-list" hidden>
+        <summary>追加した回転を調整</summary>
+        <div id="turn-rows"></div>
+      </details>
+      <details id="turn-form">
+        <summary id="turn-title">回転を追加</summary>
+        <div class="turn-pair">
+          <label>関節<select id="turn-joint"></select></label>
+          <label>局所軸<select id="turn-axis"><option>X</option><option>Y</option><option>Z</option></select></label>
+        </div>
+        <div class="bar turn-angle">
+          <label for="turn-degrees">角度</label>
+          <input id="turn-degrees" type="range" min="-90" max="90" value="15">
+          <label><input type="number" id="turn-value" aria-label="回転角度（度）" min="-90" max="90" value="15">°</label>
+        </div>
+        <div class="turn-frames">
+          <label>開始<input type="number" id="turn-start" min="1" inputmode="numeric"></label>
+          <label>頂点<input type="number" id="turn-peak" min="2" inputmode="numeric"></label>
+          <label>終了<input type="number" id="turn-end" min="3" inputmode="numeric"></label>
+        </div>
+        <div class="bar turn-align">
+          <button id="turn-here">今のコマを頂点に</button>
+          <button id="turn-middle">範囲の中央へ</button>
+        </div>
+        <div id="turn-draft">
+          <div><span>現在</span><canvas id="turn-from" aria-label="頂点のコマの現在の姿勢"></canvas></div>
+          <div><span>変更案</span><canvas id="turn-to" aria-label="同じコマに関節回転を加えた姿勢"></canvas></div>
+          <p id="turn-error" role="status" hidden></p>
+        </div>
+        <div class="bar turn-angle">
+          <span id="turn-frame"></span>
+          <select id="turn-view" aria-label="角度調整中のカメラ">
+            <option value="front">正面</option><option value="side">側面</option>
+            <option value="oblique" selected>斜め</option><option value="top">真上</option>
+          </select>
+        </div>
+        <div class="bar turn-apply">
+          <button id="turn-add" class="primary">この回転を追加</button>
+          <button id="turn-cancel" class="plain">取消</button>
+        </div>
+        <p class="note" id="turn-help"></p>
+      </details>
+    </details>
     <div class="result">
       <div id="summary" aria-live="polite"></div>
       <div id="units" hidden>
@@ -190,6 +242,9 @@
 <summary>使い方とファイルの扱い</summary>
 <ul>
 <li>素材のコマ番号は 1 から始まります。スライダーでコマを選び、「ここから」「ここまで」で両端を含む範囲を指定します。再生と保存はその範囲だけに適用されます。</li>
+<li>「関節を動かす」で素材の開始・頂点・終了を指定。両端では追加角が 0° です。頂点で関節自身の軸まわりに最大 ±90° 回せます。1 回の編集で最大 12 件、一覧の順に重ねます。コマ番号と関節は反転前の素材で指定します。左右反転後は左右の名前が入れ替わり、Y と Z の角度の符号も反転します。</li>
+<li>「回転の前後を比較」は編集範囲・速さ・反転をそろえ、追加回転の有無を同時再生します。頭の短線は Head から頭頂までの骨がある場合の局所 +Z 方向です。視線は測っていません。支持中の子孫の位置を変えうる指定は止めます。可動域と衝突はご自身で確認してください。</li>
+<li>関節の回転を加えると BVH は元の単位のまま、移動の後に Z・X・Y 順の回転で書き直します。JSON を再び開くと、これまでの回転は素材に適用済みです。</li>
 <li>「つなぐ」は未編集の人型 10 動作から異なる 2 本を選ぶ機能です。順番は左から右です。「接続へ」で橙の目印の先頭へ移動します。固定案と自動案は同じカメラ・時刻で切り替わります。短い方の終端を越えたらその最終コマを表示します。同じ案なら固定ボタンは無効です。手元の BVH や編集中の範囲を接続する機能はありません。</li>
 <li>四隅のボタンでプレビューを拡大。「2案比較」では編集前の接続部分と前後 0.5 秒を同時再生します。速度差を押すと変化が最大のコマへ移動し、該当する関節が橙色になります。閉じると選択中の案でそのコマを確認できます。</li>
 <li>ドラッグで角度変更。キーボードはスペースで再生・停止、左右キーでコマ送り。追従はルートの水平移動にカメラを合わせます。グラフ横の小さな姿勢は常に追従し、選んだ関節に橙の点を付けます。カメラと追従はプレビューだけに反映されます。</li>
@@ -200,7 +255,7 @@
 <li>Y 上、+Z 正面を想定します。読込は BVH 4 MiB、動作の共通 JSON（motion-forge/1）24 MiB、末端込み 256 関節、24,000 コマ、関節数 × コマ数 18 万、BVH のチャンネル数 × コマ数 90 万まで。大きい素材は Python 版で切り出してください。</li>
 </ul>
 </details>
-<p class="note">同梱の 14 本は Motion Forge で生成した自作素材です。四脚・六脚は運動学を試す簡略機構です。比較映像の実測データは含みません。<a href="https://github.com/Josh-Temple/motion-forge/blob/b484b2f202d9d4fe0b5b04c06d1f6fc088a3a3ea/assets/README.md">収録仕様と利用条件</a></p>
+<p class="note">同梱の 14 本は Motion Forge で生成した自作素材です。四脚・六脚は運動学を試す簡略機構です。比較映像の実測データは含みません。<a href="https://github.com/Josh-Temple/motion-forge/blob/5d1cb87b572d2c964c376ea26ac26a5e71f4fa56/assets/README.md">収録仕様と利用条件</a></p>
 </main>
 <dialog id="scope" aria-labelledby="scope-title">
   <div class="bar">
@@ -220,13 +275,14 @@
     </div>
   </form>
 </dialog>
-<script src="data.js?v=b484b2f202d9"></script>
-<script src="share.js?v=b484b2f202d9"></script>
-<script src="bvh.js?v=b484b2f202d9"></script>
-<script src="exchange.js?v=b484b2f202d9"></script>
-<script src="diagnostics.js?v=b484b2f202d9"></script>
-<script src="support.js?v=b484b2f202d9"></script>
-<script src="stitch.js?v=b484b2f202d9"></script>
-<script src="studio.js?v=b484b2f202d9"></script>
+<script src="data.js?v=5d1cb87b572d"></script>
+<script src="share.js?v=5d1cb87b572d"></script>
+<script src="bvh.js?v=5d1cb87b572d"></script>
+<script src="exchange.js?v=5d1cb87b572d"></script>
+<script src="diagnostics.js?v=5d1cb87b572d"></script>
+<script src="support.js?v=5d1cb87b572d"></script>
+<script src="stitch.js?v=5d1cb87b572d"></script>
+<script src="turns.js?v=5d1cb87b572d"></script>
+<script src="studio.js?v=5d1cb87b572d"></script>
 </body>
 </html>

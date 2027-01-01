@@ -122,7 +122,7 @@ const Forge = (() => {
     }
     return {q,t};
   }
-  function fk(rig,{q,t}) {
+  function fk(rig,{q,t},guide) {
     const world=[], points=new Float64Array(3*rig.names.length);
     for (const [i,p] of rig.parents.entries()) {
       const r = mul(rig.rest[i],q[i]);
@@ -130,6 +130,12 @@ const Forge = (() => {
       const v = rig.offsets[i].map((x,d)=>x+t[i][d]);
       const delta = i ? rotate(world[p],v) : v;
       for (let d=0; d<3; d++) points[3*i+d] = (i ? points[3*p+d] : 0) + delta[d];
+    }
+    if (guide) {
+      const [head,tip]=guide;
+      const face=[0,1,2].map(d=>.41*points[3*head+d]+.59*points[3*tip+d]);
+      const offset=rotate(world[head],[0,0,.65*Math.hypot(...rig.offsets[tip])]);
+      points.front=[face,face.map((v,d)=>v+offset[d])];
     }
     return points;
   }
@@ -164,6 +170,84 @@ const Forge = (() => {
     return {q,t};
   }
 
+  // Rotations always refer to the unmirrored input, before the time selection.
+  // Protect labelled descendants, including End Sites with BVH transport names.
+  function rotationPlan(clip,items=[],sheet=clip.sheet) {
+    check(Array.isArray(items) && items.length<=12,"1 つの素材に加えられる回転は 12 件までです。");
+    if (!items.length) return [];
+    const {joints,rows}=clip;
+    const index=new Map(joints.map((j,i)=>[j.name,i]));
+    if (sheet) check(sheet.frames===rows.length && sheet.tracks,"支持区間の長さを確認してください。");
+    return items.map(item=>{
+      check(object(item),"回転の指定が不正です。");
+      const {joint,axis,degrees,start,peak,stop,curve="quintic"}=item;
+      const target=index.get(joint);
+      check(target!==undefined && !joints[target].end,"回転する関節を確認してください。");
+      check(["X","Y","Z"].includes(axis) && curve==="quintic","局所軸 X・Y・Z を指定してください。");
+      check(Number.isInteger(degrees) && degrees!==0 && Math.abs(degrees)<=90,"角度は 0° を除く −90〜90° の整数で指定してください。");
+      check([start,peak,stop].every(Number.isSafeInteger) && start>=0 && start<peak &&
+        peak<stop-1 && stop<=rows.length,"頂点は開始と終了の間に置いてください。");
+      for (const [name,intervals] of Object.entries(sheet?.tracks ?? {})) {
+        const i=index.get(name);
+        check(i!==undefined,"支持部位に対応する関節が見つかりません。");
+        for (let p=joints[i].parent;p>=0;p=joints[p].parent) {
+          if (p!==target) continue;
+          const hit=intervals.find(([a,b])=>a<stop-1 && start+1<b);
+          if (hit) throw new Error(name+" が "+(Math.max(start+1,hit[0])+1)+
+            " コマ目に支持中です。区間を短くするか、別の関節を選んでください。");
+          break;
+        }
+      }
+      return {joint,axis,degrees,start,peak,stop,curve};
+    });
+  }
+  function compile(clip,plan,mirror) {
+    return plan.map(({joint,axis,degrees,start,peak,stop})=>{
+      const i=clip.joints.findIndex(j=>j.name===(mirror ? BVH.pair(joint) : joint));
+      const d="XYZ".indexOf(axis);
+      // F R F for F = diag(-1,1,1) leaves X rotations alone and negates Y/Z.
+      return {i,d,half:degrees*(mirror && d!==0 ? -1 : 1)*Math.PI/360,start,peak,end:stop-1};
+    });
+  }
+  function framePose(clip,k,mirror,scale,compiled) {
+    const source=clip.doc ? pose(clip,k,mirror) : fromBvh(clip,k,mirror,scale);
+    if (!compiled.length) return source;
+    const q=source.q.slice();
+    for (const {i,d,half,start,peak,end} of compiled) {
+      if (k<=start || k>=end) continue;
+      const u=k<=peak ? (k-start)/(peak-start) : (end-k)/(end-peak);
+      const a=half*u*u*u*(10+u*(-15+6*u));
+      const delta=[0,0,0,Math.cos(a)];
+      delta[d]=Math.sin(a);
+      q[i]=rotation(mul(q[i],delta),false);
+    }
+    return {q,t:source.t};
+  }
+  // Render directly in the input units. This path does not require a metric
+  // conversion, even for mixed position and rotation channels in a local BVH.
+  function preview(clip,mirror,items=[],sheet=clip.sheet,at=null) {
+    const plan=rotationPlan(clip,items,sheet);
+    check(!mirror || clip.reflection,"この骨格は左右反転できません。");
+    const compiled=compile(clip,plan,mirror);
+    const {joints}=clip;
+    const head=joints.findIndex(j=>j.name==="Head" && !j.end);
+    const top=joints.findIndex(j=>j.end && j.parent===head && j.name==="Head__end");
+    const guide=head>=0 && top>=0 ? [head,top] : null;
+    if (!clip.doc && !compiled.length && at===null)
+      return clip.rows.map(row=>BVH.fk(joints,mirror ? BVH.reflect(clip,row) : row,guide));
+    if (!guide && !compiled.length && at===null) return evaluate(clip,mirror);
+    const rig=clip.doc?.rig ?? {
+      names:joints.map(j=>j.name),parents:joints.map(j=>j.parent),
+      offsets:joints.map(j=>j.offset),rest:joints.map(identity)
+    };
+    const sample=k=>fk(rig,framePose(clip,k,mirror,1,compiled),guide);
+    if (at!==null) {
+      check(Number.isInteger(at) && at>=0 && at<clip.rows.length,"素材のコマ番号を確認してください。");
+      return [sample(at)];
+    }
+    return clip.rows.map((_,k)=>sample(k));
+  }
+
   // The caller supplies provenance for authored BVHs. A local filename never
   // enters the exported JSON. Masks follow frame indices, including reversed cuts.
   function edited(clip,edits,origin={}) {
@@ -172,6 +256,8 @@ const Forge = (() => {
     const {sheet,scale,assets=[],join} = origin;
     const source = clip.doc;
     check(source || [1,0.01,0.001].includes(scale),"共通 JSON への変換には元の BVH の長さの単位を指定してください。");
+    const plan=rotationPlan(clip,edits.rotations,clip.sheet ?? sheet);
+    const compiled=compile(clip,plan,mirror);
     const alias = name => sheet?.aliases && Object.hasOwn(sheet.aliases,name) ? sheet.aliases[name] : name;
     const rig = source?.rig ?? {
       names:clip.joints.map(j=>alias(j.name)),parents:clip.joints.map(j=>j.parent),
@@ -185,6 +271,7 @@ const Forge = (() => {
       operation:"studio",input:source ? version : "bvh",input_fps:before,
       start:first,stop:last+1,mirror,reverse,speed,contacts:"index mapping only"
     };
+    if (plan.length) record.rotations_before_edits=plan;
     if (!source) {
       record.metres_per_unit=scale;
       record.axes="right-handed Y-up +Z-forward";
@@ -199,7 +286,7 @@ const Forge = (() => {
     const local=[], translations=[];
     const frames = Array.from({length:last-first+1},(_,i)=>reverse ? last-i : first+i);
     for (const k of frames) {
-      const {q,t} = source ? pose(clip,k,mirror) : fromBvh(clip,k,mirror,scale);
+      const {q,t}=framePose(clip,k,mirror,scale,compiled);
       local.push(q); translations.push(t);
     }
     let masks = source?.contacts;
@@ -238,9 +325,11 @@ const Forge = (() => {
     const delta=v=>v.reduce((sum,x,i)=>sum+(x-previous[i])**2,0);
     return delta(main)<=delta(other) ? main : other;
   }
-  function bvh(clip,edits) {
-    if (!clip.doc) return BVH.encode(clip,edits);
-    const {rig,fps,local,translations}=edited(clip,edits);
+  function bvh(clip,edits,origin={}) {
+    if (!clip.doc && (edits.rotations===undefined ||
+      (Array.isArray(edits.rotations) && !edits.rotations.length))) return BVH.encode(clip,edits);
+    // Re-bake arbitrary local rotations in ZXY order. Never rescale BVH-to-BVH.
+    const {rig,fps,local,translations}=edited(clip,edits,{...origin,scale:1});
     const lines=["HIERARCHY"], order=[], children=rig.names.map(()=>[]);
     for (let i=1; i<rig.parents.length; i++) children[rig.parents[i]].push(i);
     function emit(i,pad) {
@@ -273,5 +362,5 @@ const Forge = (() => {
     }
     return lines.join("\n")+"\n";
   }
-  return Object.freeze({read,decode,evaluate,edited,fk,json,bvh});
+  return Object.freeze({read,decode,evaluate,rotationPlan,preview,edited,fk,json,bvh});
 })();

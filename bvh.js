@@ -122,7 +122,7 @@ const BVH = (() => {
 
   // World axes are stored by column. Post-multiply them in the declared intrinsic
   // order. This also handles a local translation following a rotation channel.
-  function fk(joints, row) {
+  function fk(joints, row, guide) {
     const rotations = [], points = new Float64Array(3 * joints.length);
     for (let i = 0; i < joints.length; i++) {
       const {parent, offset, base, channels} = joints[i];
@@ -146,6 +146,12 @@ const BVH = (() => {
           }
         }
       }
+    }
+    if (guide) {
+      const [head,tip]=guide;
+      const face=[0,1,2].map(d=>.41*points[3*head+d]+.59*points[3*tip+d]);
+      const length=.65*Math.hypot(...joints[tip].offset);
+      points.front=[face,face.map((x,d)=>x+length*rotations[head][6+d])];
     }
     return points;
   }
