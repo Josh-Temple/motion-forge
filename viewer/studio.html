@@ -28,7 +28,7 @@
 <p id="status" role="status">素材を読み込んでいます…</p>
 <div id="error" role="alert" hidden><span></span> <button id="retry" hidden>再試行</button></div>
 <div id="workspace" hidden>
-  <section id="stage" class="card" aria-label="3D プレビュー">
+  <section id="stage" class="card" aria-label="3D プレビュー" tabindex="-1">
     <div class="bar tools">
       <div class="tabs" id="views" role="group" aria-label="カメラ">
         <button>正面</button><button>側面</button><button>斜め</button><button>真上</button>
@@ -40,7 +40,8 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c-2-6-17-5-17 2s16 8 18 1m-6-4 5 1 1-5M12 4v16"/></svg>
       <input type="range" id="yaw" min="-180" max="180" value="45" aria-label="カメラの水平角度">
       <output for="yaw" id="degrees">45°</output>
-      <span>横ドラッグで回転</span>
+      <span id="orbit-note">横ドラッグで回転</span>
+      <button id="to-chart">関節・接地 ↓</button>
     </div>
     <div id="timeline">
       <div id="ruler"><div id="selection"></div></div>
@@ -84,33 +85,69 @@
       <button id="save" class="primary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>編集したBVHを保存</button>
     </div>
     <p class="note" id="source"></p>
-    <a id="compare" hidden>この素材の比較を見る</a>
+    <div class="related">
+      <a id="compare" hidden>この素材の比較を見る</a>
+      <button id="share" hidden>編集リンク</button>
+    </div>
   </section>
-  <section id="plot" class="card" aria-label="関節の軌道">
+  <section id="plot" class="card" aria-label="関節の軌道" tabindex="-1">
     <div class="bar">
       <h2>関節の動き</h2>
       <select id="joint" aria-label="調べる関節"></select>
       <select id="metric" aria-label="表示する量"><option value="height">高さ</option><option value="speed">水平速度</option></select>
     </div>
-    <div class="bar chart-info"><output id="value"></output><span>グラフを押して移動</span></div>
-    <canvas id="chart" aria-label="素材の時系列グラフ。薄緑が編集範囲"></canvas>
+    <div class="chart-area">
+      <button id="to-stage" aria-label="同じコマを大きなプレビューで見る">
+        <canvas id="mini" aria-hidden="true"></canvas>
+        <span>姿勢を拡大 ↑</span>
+      </button>
+      <div>
+        <div class="bar chart-info"><output id="value"></output><span>グラフを押して移動</span></div>
+        <canvas id="chart" aria-label="素材の時系列グラフ。薄緑が編集範囲"></canvas>
+      </div>
+    </div>
     <p class="note" id="measure"></p>
+    <div id="support" hidden>
+      <div class="bar">
+        <h2>接地の計画</h2>
+        <div id="changes">
+          <button class="plain" id="earlier" aria-label="前の接地切り替え">← 前へ</button>
+          <button class="plain" id="later" aria-label="次の接地切り替え">次へ →</button>
+        </div>
+      </div>
+      <div id="bands" aria-label="素材の時刻と部位別の支持予定"></div>
+      <p class="note">色帯は支える予定の区間です。押すとその時刻の足先を調べられます。計画は接触センサーによる実測値ではありません。BVH にこの注釈は保存されません。</p>
+    </div>
   </section>
 </div>
 <details>
 <summary>使い方とファイルの扱い</summary>
 <ul>
 <li>素材のコマ番号は 1 から始まります。スライダーでコマを選び、「ここから」「ここまで」で両端を含む範囲を指定します。再生と保存はその範囲だけに適用されます。</li>
-<li>ドラッグで角度変更。キーボードはスペースで再生・停止、左右キーでコマ送り。追従はルートの水平移動にカメラを合わせます。カメラと追従はプレビューだけに反映されます。</li>
+<li>ドラッグで角度変更。キーボードはスペースで再生・停止、左右キーでコマ送り。追従はルートの水平移動にカメラを合わせます。グラフ横の小さな姿勢は常に追従し、選んだ関節に橙の点を付けます。カメラと追従はプレビューだけに反映されます。</li>
 <li>速さは BVH のコマ間隔を変更します。秒数は先頭から最終コマまでです。逆再生でもタイムラインの番号は素材の順です。力学的な妥当性や接地は補正しません。Blender での読み込み時は出力の fps に合わせてください。</li>
-<li>手元の BVH は端末内で処理し、送信・自動保存しません。素材を替えると編集はリセットされます。公開前に素材の利用条件を確認してください。</li>
+<li>この画面を開いている間は素材ごとに編集を保持します。画面移動・再読み込みで消えます。同梱素材は「編集リンク」で範囲や視点を共有できます。手元の BVH は直近の 1 本だけを端末内で扱い、送信・自動保存しません。別のファイルを開く前に保存し、公開前に素材の利用条件を確認してください。</li>
 <li>Y 上、+Z 正面を想定します。4 MiB、末端込み 256 関節、24,000 コマ、関節数 × コマ数 18 万、チャンネル数 × コマ数 90 万まで。大きい素材は Python 版で切り出してください。</li>
 </ul>
 </details>
-<p class="note">同梱の 11 本は Motion Forge で生成した自作素材です。比較映像の実測データは含みません。<a href="https://github.com/Josh-Temple/motion-forge/blob/phase01/motion-research/assets/README.md">収録仕様と利用条件</a></p>
+<p class="note">同梱の 14 本は Motion Forge で生成した自作素材です。四脚・六脚は運動学を試す簡略機構です。比較映像の実測データは含みません。<a href="https://github.com/Josh-Temple/motion-forge/blob/phase01/motion-research/assets/README.md">収録仕様と利用条件</a></p>
 </main>
+<dialog id="share-dialog" aria-labelledby="share-title">
+  <form method="dialog">
+    <div class="bar"><h2 id="share-title">編集リンク</h2><button aria-label="閉じる">閉じる</button></div>
+    <p id="share-caption"></p>
+    <input id="address" readonly aria-label="編集内容を含むリンク">
+    <p class="note" id="copied" role="status"></p>
+    <div class="bar">
+      <button type="button" class="plain" id="native" hidden>共有</button>
+      <button type="button" class="primary" id="copy">リンクをコピー</button>
+    </div>
+  </form>
+</dialog>
 <script src="data.js"></script>
+<script src="share.js"></script>
 <script src="bvh.js"></script>
+<script src="support.js"></script>
 <script src="studio.js"></script>
 </body>
 </html>

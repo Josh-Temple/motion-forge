@@ -90,6 +90,13 @@
 <video id="sample" muted playsinline controls loop preload="none" aria-label="合成例の補正前と補正後"></video>
 <p>把持を想定した時刻から両手首の間隔を 43.2 cm に保つ設定です。物体の重さや指の接触は再現していません。<a id="download-sample" download="sequence.mp4">合成例の MP4 ↓</a>　<a id="edit-sequence" href="studio.html#motion=sequence">合成例を編集</a></p>
 </details>
+<details id="turn_run">
+<summary>指示から合成　振り向いて走り出す</summary>
+<p>歩いて止まり、0.5 秒静止してから左右反転した振り向き、1.2 倍速の走行減速へ。全身の動きから同じ 4.75〜6.75 秒を抜き出し、上から正面・側面・斜めの順に 60 fps で並べました。</p>
+<video id="run-start" muted playsinline controls loop preload="none" aria-label="振り向きから走行、左が固定の補間、右が自動選択"></video>
+<p>左は 0.30 秒かけて位置を補間。右は 0.60 秒の水平速度の補間と足首の微調整を選んだ結果です。右は早めに走り出し、全体は 7.35 秒から 7.05 秒に短くなります。肘と一歩目がいつ動くかを見比べてください。</p>
+<p><a id="download-run-start" download="turn_run.mp4">比較 MP4 ↓</a>　<a href="studio.html#motion=turn_run&frame=314">この接続を編集</a>　<a href="https://github.com/Josh-Temple/motion-forge/blob/phase01/motion-research/research/SEQUENCES.md">合成と検査の手順</a></p>
+</details>
 <details id="joins">
 <summary>接続の検証　次の動作の冒頭を残すか</summary>
 <p>左は全体を使い、右は後続の冒頭を一部省略。いずれも自作動作を 30 標本重ね、接地を補正しました。上から正面・側面・斜め。2 秒で別の例に切り替わります。</p>
@@ -131,6 +138,7 @@
 <p>自作の簡略機構です。左は交互に 3 脚ずつ動かし、中央と右は脚ごとにタイミングをずらします。足を地面に置く計画は 1 周期のうち左 59%、中央 50%、右 60% です。</p>
 <video id="legs" muted playsinline controls loop preload="none" aria-label="六脚の姿勢比較、正面・側面・斜め・真上"></video>
 <p>上から正面・側面・斜め・真上。最下段で左右の足先を追い、他の視点で高さを確認できます。中央では 2 脚だけで支える区間があります。実際の昆虫の再現や安定性の判定はしていません。<a id="download-legs" download="tripod.mp4">六脚の比較 MP4 ↓</a></p>
+<p>足先の接地予定を確認して編集　<a href="studio.html#motion=quadruped&view=top">四脚の対角歩行</a>　<a href="studio.html#motion=tripod&view=top">六脚の交互三脚</a></p>
 </details>
 </section>
 </main>
@@ -141,7 +149,7 @@
 <p>キーボードはスペースで再生・一時停止、← → で 1 コマ、Shift と ← → で動作切り替え、1〜5 で表示切り替え。入力欄などにフォーカスがある場合はその操作を優先します。</p>
 </details>
 <details><summary>比較方法と出典</summary>
-<p>左から実測の加工映像、A は約 5 Hz のキーポーズ補間、B は接地・関節・タイミングを見直した自作動作です。全視点は上から正面・側面・斜め 45°。各動作内で固定カメラと縮尺をそろえ、等速 30 fps で同期しています。脚の追加比較だけは 60 fps です。体格や開始姿勢は異なります。頭の短い棒は視線の計測値ではありません。繰り返し再生では終端から先頭に戻ります。</p>
+<p>左から実測の加工映像、A は約 5 Hz のキーポーズ補間、B は接地・関節・タイミングを見直した自作動作です。全視点は上から正面・側面・斜め 45°。各動作内で固定カメラと縮尺をそろえ、等速 30 fps で同期しています。膝と走り出しの追加比較は 60 fps です。体格や開始姿勢は異なります。頭の短い棒は視線の計測値ではありません。繰り返し再生では終端から先頭に戻ります。</p>
 <p>CMU Graphics Lab Motion Capture Database · Bruce Hahne による BVH 変換版。
 <a href="https://github.com/una-dinosauria/cmu-mocap/blob/09a07f54f3bbb58797325f009282d0b2048a2871/READMEFIRST.txt#L169-L183">使用条件</a>。T ポーズを除外し、初期位置・向き・床をそろえて抜粋、棒画に投影しました。</p>
 <p lang="en">The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.</p>
@@ -156,6 +164,7 @@
 <div class="flex"><button class="primary" id="copy">リンクをコピー</button><button id="native" hidden>端末で共有</button></div>
 </dialog>
 <script src="data.js"></script>
+<script src="share.js"></script>
 <script src="player.js"></script>
 </body>
 </html>

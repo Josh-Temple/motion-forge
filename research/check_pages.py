@@ -43,6 +43,26 @@ def downloads(page, root, url, tmp):
     page.wait_for_function("id==='sequence' && !!clip")
     page.click("#compare")
     page.wait_for_function("el('sequence').open && el('sample').readyState>=1")
+    for key, section, count in (
+        ("tripod", "tripod", 6),
+        ("quadruped", "tripod", 4),
+        ("turn_run", "turn_run", 2),
+    ):
+        if not page.locator("#" + section).evaluate("node=>node.open"):
+            page.click(f"#{section} summary")
+        page.click(f'#{section} a[href*="studio.html#motion={key}"]')
+        page.wait_for_function("key=>id===key && !!clip && !el('workspace').inert", arg=key)
+        assert page.locator("#bands .band").count() == count
+        assert page.is_checked("#follow")
+        if count == 2:
+            assert page.input_value("#seek") == "314"
+        else:
+            assert page.is_disabled("#yaw")
+        page.click("#compare")
+        page.wait_for_function(
+            "section=>el(section).open && el(section).querySelector('video').readyState>=1",
+            arg=section,
+        )
     assert not [r for r in requests if r.startswith("http") and not r.startswith(url)]
     assert not errors, errors
 
@@ -68,7 +88,7 @@ def main():
             page.set_default_timeout(10000)
             downloads(page, root, url, tmp)
             browser.close()
-            print("Pages project path, on-demand downloads, review and sequence OK")
+            print("Pages path, downloads, review, both sequences and multiped links OK")
 
 
 if __name__ == "__main__":

@@ -4,6 +4,7 @@ import argparse
 import shutil
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from urllib.parse import urlsplit
 
 import numpy as np
 from playwright.sync_api import sync_playwright
@@ -85,6 +86,8 @@ def check_files(page):
     local_file(page, "branch.bvh", sample)
     wait(page, "")
     assert page.is_disabled("#mirror")
+    assert not any(page.is_visible(key) for key in ("#support", "#compare", "#share"))
+    assert not page.input_value("#address")
     positions(page, bvh.loads(sample))
     for invalid in (
         "",
@@ -107,6 +110,81 @@ def check_files(page):
         wait(page, "")
         positions(page, bvh.loads(serialized))
     assert not network, network
+
+
+def tracks(page, portable, mobile):
+    for key, count in (("turn_run", 2), ("quadruped", 4), ("tripod", 6)):
+        page.select_option("#motion", key)
+        wait(page, key)
+        if not page.is_disabled("#reset"):
+            page.click("#reset")
+        assert page.locator("#bands .band").count() == count
+        assert page.is_checked("#follow")
+        assert page.is_disabled("#yaw") == (count > 2)
+    page.locator("#seek").press("Home")
+    page.click("#to-chart")
+    assert page.evaluate("el('plot') === document.activeElement")
+    assert page.is_disabled("#earlier")
+    assert page.locator(".down").count() == 6
+    page.click("#later")
+    assert page.input_value("#seek") == "6"
+    assert page.locator(".down").count() == 3
+    assert page.locator(".band .flag").first.inner_text() == "遊脚"
+    page.click("#later")
+    assert page.input_value("#seek") == "25"
+    page.click("#earlier")
+    assert page.input_value("#seek") == "6"
+    original = page.evaluate("mini.toDataURL()")
+    page.check("#mirror")
+    assert page.locator(".band .flag").first.inner_text() == "支持"
+    assert original != page.evaluate("mini.toDataURL()")
+    assert page.locator(".band .flag").nth(1).inner_text() == "遊脚"
+    page.locator(".band").nth(1).press("Enter")
+    assert page.locator('.band[aria-pressed="true"]').count() == 1
+    assert page.evaluate("clip.joints[el('joint').value].name==='Right0Hinge__end'")
+    assert page.input_value("#seek") == "6"
+    bar = page.locator(".band .strip").nth(2)
+    bar.tap() if mobile else bar.click()
+    assert abs(int(page.input_value("#seek")) - 73) <= 1
+    assert page.evaluate("clip.joints[el('joint').value].name==='Left1Hinge__end'")
+    page.select_option("#metric", "speed")
+    assert "m/s" in page.inner_text("#value")
+    page.click("#to-stage")
+    assert page.evaluate("el('stage') === document.activeElement")
+    page.click("#in")
+    page.locator("#seek").press("ArrowRight")
+    page.click("#out")
+    page.check("#reverse")
+    page.locator("#speed").press("ArrowLeft")
+    page.click("#views button:nth-child(2)")
+    page.locator("#yaw").press("ArrowLeft")
+    page.locator("#seek").press("Home")
+    # Inspection outside the exported interval must survive sharing and switching.
+    assert page.evaluate("frame<edits.first")
+    state = page.evaluate("({...snapshot(),undo:null,redo:null})")
+    page.select_option("#motion", "quadruped")
+    wait(page, "quadruped")
+    assert not page.is_checked("#mirror") and page.is_disabled("#yaw")
+    page.select_option("#motion", "tripod")
+    wait(page, "tripod")
+    assert page.evaluate("({...snapshot(),undo:null,redo:null})") == state
+    page.click("#undo")
+    assert page.input_value("#speed") == "100"
+    page.click("#redo")
+    page.locator("#seek").press("Home")
+    page.click("#share")
+    saved = page.input_value("#address")
+    assert "studio.html#motion=tripod&" in saved and "yaw=89" in saved
+    assert "speed=95" in saved and "metric=speed" in saved
+    if portable:
+        assert saved.startswith("https://josh-temple.github.io/motion-forge/")
+    page.keyboard.press("Escape")
+    page.click("#reset")
+    page.evaluate("p => location.hash = p", urlsplit(saved).fragment)
+    page.wait_for_function("edits.mirror && edits.reverse && !el('workspace').inert")
+    assert page.evaluate("({...snapshot(),undo:null,redo:null})") == state
+    assert page.is_disabled("#undo")
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
 
 
 def controls(page):
@@ -177,6 +255,7 @@ def main():
                 page.select_option("#motion", name)
                 wait(page, name)
                 max_diff = max(max_diff, inspect_download(page, folder, name))
+            tracks(page, portable, mobile)
             check_files(page)
             assert not errors, errors
             print(

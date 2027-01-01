@@ -22,7 +22,9 @@ STATIC = (
     "data.js",
     "player.js",
     "bvh.js",
+    "support.js",
     "studio.js",
+    "share.js",
     "review.js",
 )
 REEL = "downloads/motion-forge-comparison.mp4"
@@ -133,10 +135,32 @@ def build(output, revision):
         return size
 
 
+def source_revision():
+    """Fail if the inputs for the Pages copy differ from the linked Git snapshot."""
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+    required = [
+        *(f"viewer/{name}" for name in (*PAGES, *STATIC, *VIDEOS, "media/README.md")),
+        *MOTIONS,
+        "assets/README.md",
+    ]
+    subprocess.run(
+        ["git", "ls-files", "--error-unmatch", "--", *required],
+        check=True,
+        stdout=subprocess.DEVNULL,
+    )
+    changed = subprocess.check_output(
+        ["git", "diff", "--name-only", revision, "--", *required, "examples", "src", "research"],
+        text=True,
+    )
+    if changed:
+        raise ValueError(f"commit changes to the site or build inputs before packaging: {changed}")
+    return revision
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
-    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+    revision = source_revision()
     size = build(args.output, revision)
     print(f"{len(ALLOW)} public files from {revision[:12]}, {size:,} bytes")

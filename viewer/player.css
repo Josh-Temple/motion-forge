@@ -68,7 +68,8 @@ thead{background:#dde7e2}
 #notes p{margin:4px 0}
 footer{padding:0 0 24px}
 footer summary{min-height:48px}
-#sample,#arms,#legs,#stitched,#knees{width:min(100%,780px);display:block;aspect-ratio:22/19;background:var(--paper);margin:0 auto 12px;border-radius:10px}
+#sample,#arms,#legs,#stitched,#knees,#run-start{width:min(100%,780px);display:block;aspect-ratio:22/19;background:var(--paper);margin:0 auto 12px;border-radius:10px}
+#run-start{aspect-ratio:16/15}
 #arms{aspect-ratio:4/3}
 #legs{aspect-ratio:3/2}
 #stitched{aspect-ratio:440/381}
@@ -146,15 +147,8 @@ footer summary{min-height:48px}
 .more span{font-size:12px;color:var(--muted);font-weight:500}
 .f-links{gap:15px;flex-wrap:wrap;padding:10px 0}
 .f-links a{display:inline-flex;align-items:center;min-height:44px}
-#share-dialog{border:1px solid var(--line);border-radius:14px;color:var(--ink);width:min(435px,94%);padding:19px 22px 23px}
-#share-dialog::backdrop{background:#0c24219c}
 #share-dialog .flex{justify-content:space-between;gap:6px}
-#share-dialog h2{font-size:19px;margin:0}
 #share-dialog form button{font-size:23px;min-width:44px}
-#share-dialog p{font-size:13px}
-#address{color:var(--ink);font-size:16px;width:100%;border-radius:7px;padding:8px;cursor:text;border:1px solid var(--line)}
-#copied{min-height:1.5em;color:var(--accent)}
-#share-dialog button{font-size:14px}
 @media(min-width:901px) and (max-width:1180px){
  .toolbar{gap:5px}.group button{padding-inline:8px}
 }

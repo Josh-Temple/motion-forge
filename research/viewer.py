@@ -129,8 +129,8 @@ def build():
 
 
 PUBLIC_SITE = "https://josh-temple.github.io/motion-forge/"
-EXTRA_VIDEOS = ("sequence", "elbows", "tripod", "joins", "swing")
-ASSETS = (*ACTIONS, "sequence")
+EXTRA_VIDEOS = ("sequence", "elbows", "tripod", "joins", "swing", "turn_run")
+ASSETS = (*ACTIONS, "sequence", "turn_run", "quadruped", "tripod")
 
 
 def inline_files(html, root, template):
@@ -139,7 +139,7 @@ def inline_files(html, root, template):
         tag = f'<link rel="stylesheet" href="{name}">'
         if tag in html:
             html = html.replace(tag, "<style>" + (root / name).read_text("utf-8") + "</style>")
-    for name in ("bvh.js", "studio.js", "review.js", "player.js"):
+    for name in ("bvh.js", "support.js", "share.js", "studio.js", "review.js", "player.js"):
         tag = f'<script src="{name}"></script>'
         if tag in html:
             html = html.replace(tag, "<script>" + (root / name).read_text("utf-8") + "</script>")
@@ -148,6 +148,7 @@ def inline_files(html, root, template):
     for name in ("index.html", "review.html", "studio.html"):
         target = "#" if name == template else PUBLIC_SITE + name
         html = html.replace(f'href="{name}"', f'href="{target}"')
+        html = html.replace(f'href="{name}#', f'href="{target}#')
     return html
 
 
@@ -187,7 +188,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--portable", type=Path)
     parser.add_argument("--review", type=Path, help="standalone unlabelled video test")
-    parser.add_argument("--studio", type=Path, help="standalone editor with 11 authored BVHs")
+    parser.add_argument("--studio", type=Path, help="standalone editor with 14 authored BVHs")
     args = parser.parse_args()
     outputs = [p.resolve() for p in (args.portable, args.review, args.studio) if p]
     if len(set(outputs)) != len(outputs):
