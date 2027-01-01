@@ -1,6 +1,6 @@
 # 収録物
 
-このディレクトリの BVH は Motion Forge で曲線・歩順・関節拘束から手続き生成したもの。個別の実測系列、第三者のリグ・メッシュは含まない。既定の `generate` は 60 Hz、長さ m、Y 上、+Z 正面、26 点（末端含む）、局所回転 ZXY。単体 10 本はファイル名の拡張子を除いた名前で再生成できる。合成例 sequence は後述のスクリプトで作る。
+このディレクトリの BVH は Motion Forge で曲線・歩順・関節拘束から手続き生成したもの。個別の実測系列、第三者のリグ・メッシュは含まない。すべて 60 Hz、長さ m、Y 上、+Z 正面、局所回転 ZXY。人型は末端を含めて 26 点。単体 10 本はファイル名の拡張子を除いた名前で再生成できる。[全 14 本の ZIP](https://josh-temple.github.io/motion-forge/downloads/motion-forge-assets.zip) には BVH、接地の計画と履歴を含む JSON、名前付きの末端ノードを加えた GLB を収録する。
 
 ```sh
 motion-forge generate pickup -o pickup.json
@@ -13,4 +13,11 @@ BVH に書かれない ToeBase 接地・履歴は JSON を生成して利用す�
 
 ```sh
 python examples/carry_sequence.py --video --output .local/sequence
+```
+
+[turn_run.bvh](turn_run.bvh) は [計画](../examples/turn_run.plan.json) から作る 7.05 秒の連続動作。[quadruped.bvh](quadruped.bvh) は 15 点の四脚、[tripod.bvh](tripod.bvh) は 21 点の六脚。ともに 2.40 秒の簡略機構で、JSON の Tip に対応する BVH の足先は Hinge の End Site。
+
+```sh
+motion-forge compose --plan examples/turn_run.plan.json --audit .local/audit.json -o .local/turn_run.json
+python -m research.showcase --video
 ```

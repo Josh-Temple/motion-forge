@@ -1,5 +1,21 @@
 # 複数動作を指示して合成する試験
 
+## 指示の書き方
+
+```sh
+motion-forge plan 'ゆっくり歩いて止まる、0.5秒静止、左右反転して振り向く、速く走って減速' -o .local/steps.json
+motion-forge compose --plan .local/steps.json -o .local/take.json --audit .local/decisions.json
+```
+
+まず [正規化した手順](../examples/turn_run.plan.json) で意味を確認する。次に `compose` で [共通形式](../docs/FORMAT.md) のクリップと検査記録を書き出す。短い指示を直接渡す `--text` もある。認識しない語や不正な値はエラーにして、無視・推測しない。入力と出力は別のパスにする。
+
+- 使えるのは [一覧の人型 10 動作](../README.md#まず動きを見る) の ID・動作名と [定義済みの表現](../src/motion_forge/recipe.py)。たとえば「歩く」は停止まで、「走る」は減速まで含む。継続歩行だけの指定や、単独の「止まる」は解釈しない。「→」「、」「次に」などで 1〜12 動作をつなぐ。各動作の前に「左右反転」「歩幅0.9倍」「0.8倍速で」などを加えられる。「ゆっくり」は 0.8 倍、「速く」は 1.2 倍。
+- 手順を編集するときは [計画スキーマ](../docs/plan.schema.json) を参照。FPS は 24〜120 の整数、既定 60。speed は 0.25〜2、stride は 0.5〜1.5。歩幅指定はルートの水平移動を変えて接地を解き直す。各歩の実際の幅は別途測る。静止は直前の動作の hold_s、最大 20 秒で、両足支持の終端のみ。実際の長さは標本間隔に丸める。秒数を入力するときは 1 標本間隔以上を目安にする。
+- `tuning` は動作に対応する値だけを使う。歩行停止は `walk_swing`、疲労歩行は `weary_swing`、走行減速は `run_lift`・`run_elbow_delta`・`run_elbow_lag`、振り向きは `turn_delay`、着地は `landing_depth`、つまずきは `trip_pitch`。肘の遅れだけは設定できない。
+- `overlap_s` の既定は `"auto"`。数値固定なら `plan --overlap 0.3` を使う。3 標本以上、短い方の動作の 3 分の 1 以下、2 秒以下。静止を含む場面では、指定時間の静止後も出発姿勢を伸ばして接続する。重なり時間を変えると全体の時間や移動量も変わり得る。
+- `decisions` は各接続で比較した `trials` と採用番号 `selected`、全合成後の `final` と理由を記録。標本範囲は 0 始まり、終端を含まない。最上位の `warnings` には全体と接続部の警告を集める。`--require-clean` で警告があればモーションの書き出しを省略する。既存の出力先は消えないので、終了コードと検査記録を確認する。
+- 運搬をまたぐ把持の拘束は自動で推定しない。[拾って運ぶ専用例](../examples/carry_sequence.py) では別途手首を拘束している。この実験の指示で他のリグや測定ファイルは指定できない。
+
 ## 目的と試験前の条件
 
 単体生成から複数動作の制作に移ると、向きの引き継ぎ、静止の長さ、接地補正で近くの動きが変わる。短い日本語または ID の列を JSON にし、明示した内容を確認してから、後で同じ編集を繰り返せる形にする。一般的な会話文の解釈や、測定だけによる自然さの判定は今回の試験に含めない。
@@ -66,4 +82,3 @@ python -m research.sequences --fps 60 .local/sequences/60.csv
 python -m research.sequences --fps 120 .local/sequences/120.csv
 python -m research.sequence_summary .local/sequences/30.csv .local/sequences/60.csv .local/sequences/120.csv -o .local/sequences/fps.csv
 ```
-

@@ -1,6 +1,6 @@
 # Motion Forge · Phase 01
 
-骨格を読み込み、動作を作り、編集後の接地・関節・時間の変化を検査する Python ライブラリと CLI。人型の自作 10 動作と連続動作 1 本を同梱。生成には実測原本や外部 API を必要としない。
+骨格を読み込み、動作を作り、編集後の接地・関節・時間の変化を検査する Python ライブラリと CLI。人型の自作 10 動作と連続動作 2 本、四脚・六脚を各 1 本同梱。生成には実測原本や外部 API を必要としない。
 
 [公開版で比較](https://josh-temple.github.io/motion-forge/) · [BVH 編集](https://josh-temple.github.io/motion-forge/studio.html) · [視認テスト](https://josh-temple.github.io/motion-forge/review.html)
 
@@ -12,13 +12,17 @@
 
 [比較画面](https://josh-temple.github.io/motion-forge/) では、映像を押して再生・一時停止。「連続再生」で選択中の動作から最後まで進む。通信量を抑えるため選択した動画だけ読み込む。「素材を保存」からその動作の比較 MP4 と自作 B の BVH、[通し映像](https://josh-temple.github.io/motion-forge/downloads/motion-forge-comparison.mp4) と [Blender 17 アクション](https://josh-temple.github.io/motion-forge/downloads/motion-forge-swing.blend) を取得できる。
 
+[自作 14 本を一括取得](https://josh-temple.github.io/motion-forge/downloads/motion-forge-assets.zip)（約 3 MB）。Blender や編集画面用の BVH、接地の計画を含む JSON、名前付きの足先を持つ GLB を収録。GLB はメッシュを持たない。用途に合った形式を [収録内容](assets/EXCHANGE.md) で選べる。
+
 オフラインでは ZIP を展開し、[viewer/index.html](viewer/index.html) をブラウザで開く。編集時にローカルの読み込みが制限された場合は「BVHを開く」で assets のファイルを選ぶ。下のコマンドで各画面を単体 HTML にもできる。単体版の各機能は通信不要で、別画面へのリンクとコマ共有は公開版につながる。
 
 - 左から **R 実測抜粋 / A 自作の粗いキーポーズ補間 / B 自作の改善版**。上から正面・側面・斜め。同一動作内で縮尺とカメラを固定し、実時間で再生。緑は本人の左、頭部の短い棒は向きの目安。
 - スマホでは B の斜めから開始。「A/B 比較」は縦画面で上下に拡大、「3 列」は実測を含めて並べる。「共有」で今の動作・視点・表示・コマ・速度を記録した URL をコピーできる。[走行停止の 17 コマ目を側面から比較](https://josh-temple.github.io/motion-forge/#motion=run_brake&view=side&track=ab&frame=17&rate=0.5)。
 - 計測結果でピーク時刻を押すと近いコマに移動。先に動きを言葉にし、次に数値を見ると視認と測定を分けやすい。スペースで再生・停止、左右キーでコマ送り、Shift と左右キーで前後の動作を選べる。
-- 「B を編集」で同時刻の自作素材を開く。[編集画面](https://josh-temple.github.io/motion-forge/studio.html) は 11 本の自作 BVH と手元の BVH を端末内で処理する。ドラッグで回転、関節グラフで移動。「ここから」「ここまで」、速さ、左右反転、逆再生を設定し、編集結果を新しい BVH に保存。カメラや追従は書き出しに含まれない。[編集上の注意と検査](research/README.md#ブラウザでの編集と配布検査)。
+- 「B を編集」で同時刻の自作素材を開く。[編集画面](https://josh-temple.github.io/motion-forge/studio.html) は 14 本の自作 BVH と手元の BVH を端末内で処理する。ドラッグで回転、関節グラフで移動。「ここから」「ここまで」、速さ、左右反転、逆再生を設定し、編集結果を新しい BVH に保存。カメラや追従は書き出しに含まれない。[編集上の注意と検査](research/README.md#ブラウザでの編集と配布検査)。
+- 「関節・接地」で調べたい足の色帯を押し、橙の点とグラフで高さや水平速度を追う。「次へ」で支持予定が切り替わるコマに移動。[四脚](https://josh-temple.github.io/motion-forge/studio.html#motion=quadruped&view=top&frame=8) と [六脚](https://josh-temple.github.io/motion-forge/studio.html#motion=tripod&view=top&frame=8) は真上から見られる。同梱素材の設定は「編集リンク」で共有できる。手元のファイルは共有しない。
 - [拾う → 運ぶ → 止まる](viewer/media/sequence.mp4) は自作同士の 2 列比較。8.53 秒の [BVH](assets/sequence.bvh) と [接続・把持の検査](reports/sequence.json) を収録。
+- [振り向いて走り出す](https://josh-temple.github.io/motion-forge/#turn_run) は下記の指示による制作例。2 秒の比較を見たあと、[全体の 314 コマ目](https://josh-temple.github.io/motion-forge/studio.html#motion=turn_run&frame=314) で一歩目を確認できる。
 
 |動作|CLI の名前|秒|実測の同系 / 対照|比較|自作 B|
 |---|---|---:|---:|---|---|
@@ -62,6 +66,17 @@ python -m research.reel .local/ten-actions.mp4
 `research.reel` では 10 動作を表の順に連結した 29.1 秒の無音 MP4 を作る。再圧縮せず、動作別の章と出典を付け、元の 873 フレームと照合する。FFmpeg と ffprobe を利用できる環境で、新しいファイル名を指定する。
 
 検索は同梱の索引を使い、データを取得しない。正本は [共通形式の JSON](docs/FORMAT.md)。m・Y 上・正面 +Z・局所四元数 xyzw。BVH には接地マスク、ライセンス、編集履歴を格納できないため JSON を併存させる。外部 BVH を cm から読むときは `--scale 0.01`、Z 上・正面 −Y は `--z-up` を指定する。
+
+### 短い日本語や動作 ID で組み立てる
+
+```sh
+motion-forge plan '0.8倍速で歩いて止まる→0.5秒静止→左右反転して振り向く→速く走って減速' -o .local/plan.json
+motion-forge compose --plan .local/plan.json --audit .local/audit.json --require-clean -o .local/turn-run.json
+motion-forge convert .local/turn-run.json -o .local/turn-run.bvh
+motion-forge render .local/turn-run.json --view all --human --fps 60 -o .local/turn-run.mp4
+```
+
+`plan` は [決められた語彙](research/SEQUENCES.md#指示の書き方) を [編集可能な JSON](examples/turn_run.plan.json) に変換する。一般の会話文、新しい動作や道具の解釈には対応しない。`compose` は人型の自作動作を生成し、接続候補を比較して [選択内容](reports/turn_run.json) を残す。1 回で行うには `motion-forge compose --text '歩く→振り向く' --audit .local/join-audit.json -o .local/short.json`。指定した `--require-clean` は警告時に検査結果だけを書き、非ゼロで終了する。警告なしでも表現の自然さや衝突は目で確かめる。
 
 ### 実測例と照合する
 
@@ -120,7 +135,7 @@ motion-forge report .local/offset.json --gait Left0Tip Left1Tip Left2Tip Right0T
 python examples/robot_exchange.py .local/handoff
 ```
 
-[Blender Python・GLB 書出し・asset-forge とのファイル交換・MuJoCo](docs/INTEGRATION.md) に例がある。Blender がある環境では `python -m research.library .local/motion-forge.blend` で 11 本を 1 リグにまとめ、再読検査できる。別の出力名で `--swing` を加えると、遊脚を補正した 6 本と、補正前後で共通の比較マーカーを含む [17 アクション版](docs/INTEGRATION.md#遊脚補正を含む-17-アクション版) を作れる。任意階層の FK と BVH を共通化し、人体固有の生成器・計測・描画はアダプターに分離した。四脚と六脚は機構の例。動物らしさの判定、実機制御、外部の asset-forge との接続、自然言語の解釈、FBX と glTF の直接入出力は未検証または未実装。
+[Blender Python・GLB 書出し・asset-forge とのファイル交換・MuJoCo](docs/INTEGRATION.md) に例がある。Blender がある環境では `python -m research.library .local/motion-forge.blend` で 11 本を 1 リグにまとめ、再読検査できる。別の出力名で `--swing` を加えると、遊脚を補正した 6 本と、補正前後で共通の比較マーカーを含む [17 アクション版](docs/INTEGRATION.md#遊脚補正を含む-17-アクション版) を作れる。任意階層の FK と BVH を共通化し、人体固有の生成器・計測・描画はアダプターに分離した。四脚と六脚は機構の例。動物らしさの判定、実機制御、外部の asset-forge との接続、自由記述の指示の解釈、FBX と glTF の直接入出力は未検証または未実装。
 
 ## 検査と追試
 

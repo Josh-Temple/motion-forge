@@ -13,8 +13,20 @@ python -m research.check_blender
 
 - Blender の BVH と glTF 2.0 アドオンが必要。前者で STICK 表示のアーマチュアと Action、後者で非圧縮のアニメーション付き骨階層を生成する。メッシュは付かず、メッシュしか描画しないビューアでは見えない。BVH の長さ m、Y 上、+Z 正面を Blender の (X, -Z, Y) に変換。外部 BVH は先に convert で共通化する。
 - BVH の最初のサンプルは Blender の frame 1。GLB は `export_anim_slide_to_zero` で時刻 0。Blender に取り込んだ後は `bpy.context.scene.frame_set(i)`、`obj.matrix_world @ obj.pose.bones[name].head` で実空間の関節位置を参照できる。例の `import_motion` は上記関数を使う前の読み込み部分。
-- [実行結果](../reports/blender.csv) は単体 10 本と合成 1 本の全自作 BVH、全フレーム、End Site 以外の 21 関節。読み込み時と GLB の TRS 再構成時で関節中心の成分最大誤差を比較する。末端軸・スキン変形は検証外。Heel は子を持たず Blender が表示用の長さを補うため zero length node の警告が出る。Draco ライブラリがない環境ではメッシュ圧縮不能のログも出る。いずれも実際の出力と照合する。
+- [実行結果](../reports/blender.csv) は単体 10 本と合成 2 本の人型、四脚、六脚を合わせた自作 BVH 全 14 本の 2,983 標本。End Site を除き順に 21、11、15 関節。読み込み時と GLB の TRS 再構成時で関節中心の成分最大誤差を比較する。末端軸・スキン変形は検証外。Heel は子を持たず Blender が表示用の長さを補うため zero length node の警告が出る。Draco ライブラリがない環境ではメッシュ圧縮不能のログも出る。いずれも実際の出力と照合する。
 - FBX の自動入出力、Blender の UI 操作、既存リグのスキニングは未実装。直接 GLB を読む汎用 API は提供しない。
+
+## 14 本の BVH・JSON・GLB を一括で使う
+
+[公開パック](https://josh-temple.github.io/motion-forge/downloads/motion-forge-assets.zip) と [収録仕様](../assets/EXCHANGE.md)。メッシュを持たないアニメーション付き骨格で、形状だけを描くビューアには映らない。Blender の GLB 読み込み時は先にシーンを 60 fps にしておく。BVH からのインポートはフレーム 1、GLB の最初のキーは 0。
+
+```sh
+python -m research.handoff .local/motion-forge-assets.zip --report reports/transfer.csv
+```
+
+- 自作の各クリップを生成し直し、配布 BVH と位置を照合。JSON は接地計画と出典を含む。原本や第三者の骨格を含めない。スキーマ、指示の計画、各ファイルのハッシュを含む索引を同梱。
+- 通常の GLB 書出しでは BVH の End Site に別のノードが付かない。特に多脚の足先は End Site なので、中間関節だけの検査では接地の情報が欠ける。パック作成時は、葉ボーンのローカル +Y 方向、末端までの距離だけ離した子ノードを付加。JSON と同名を付け、アニメーションの extras に 0 始まり、終了を含まない支持予定の区間を入れる。時間と軌道のバイナリ部分は維持する。この処理は同梱のリグと Blender 出力に限定する。
+- [全標本の照合](../reports/transfer.csv) は glTF の各ノードの変換行列を再構成し、次に別プロセスで [Blender に再読](../examples/blender_glb_audit.py) して、親ボーンの先の Empty と関節中心を照合。全 14 本の最大成分差はそれぞれ 0.00147 mm 未満、0.00211 mm 未満だった。ボーンの表示用の長さ・ロールや再インポート時の追加表示オブジェクトは接地判断に使わない。
 
 ## 11 動作の Blender ファイルを作る
 

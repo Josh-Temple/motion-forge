@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 
 from motion_forge.authoring import ACTIONS
 
-from . import library, reel
+from . import handoff, library, reel
 from .viewer import ASSETS, EXTRA_VIDEOS
 
 PAGES = ("index.html", "studio.html", "review.html")
@@ -29,6 +29,7 @@ STATIC = (
 )
 REEL = "downloads/motion-forge-comparison.mp4"
 BLEND = "downloads/motion-forge-swing.blend"
+BUNDLE = "downloads/motion-forge-assets.zip"
 REPO = "https://github.com/Josh-Temple/motion-forge/blob/"
 VIDEOS = tuple(f"media/{name}.mp4" for name in (*ACTIONS, *EXTRA_VIDEOS))
 MOTIONS = tuple(f"assets/{name}.bvh" for name in ASSETS)
@@ -40,6 +41,7 @@ ALLOW = frozenset(
         *MOTIONS,
         REEL,
         BLEND,
+        BUNDLE,
         ".nojekyll",
         "assets/README.md",
         "media/README.md",
@@ -81,7 +83,7 @@ def inspect(root):
     links.close()
     if links.paths - files:
         raise ValueError(f"broken project links: {sorted(links.paths - files)}")
-    if set((*STATIC, *PAGES, REEL, BLEND)) - links.paths:
+    if set((*STATIC, *PAGES, REEL, BLEND, BUNDLE)) - links.paths:
         raise ValueError("missing navigation or download")
     for name in ("media/README.md", "assets/README.md"):
         if "](../" in (root / name).read_text("utf-8"):
@@ -116,10 +118,10 @@ def assemble(root, revision):
     ):
         text = src.read_text("utf-8").replace("](" + prefix, "](" + REPO + revision + "/")
         (root / name).write_text(text, "utf-8")
-    # These artifacts are derived here from the public clips. The two builders
-    # independently re-open their results and compare them with the source motions.
+    # Derive each download independently from reviewed sources and check its contents.
     reel.package(root / REEL, root / "media")
     library.library(root / BLEND, report=None, swing=True)
+    handoff.package(root / BUNDLE)
     return inspect(root)
 
 
@@ -142,6 +144,7 @@ def source_revision():
         *(f"viewer/{name}" for name in (*PAGES, *STATIC, *VIDEOS, "media/README.md")),
         *MOTIONS,
         "assets/README.md",
+        *(str(path) for path in handoff.REFERENCES.values()),
     ]
     subprocess.run(
         ["git", "ls-files", "--error-unmatch", "--", *required],

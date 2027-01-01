@@ -9,7 +9,8 @@ from playwright.sync_api import sync_playwright
 
 from .check_flow import check
 from .check_viewer import ready, serve
-from .pages import BLEND, REEL, inspect
+from .handoff import verify_archive
+from .pages import BLEND, BUNDLE, REEL, inspect
 
 
 def downloads(page, root, url, tmp):
@@ -22,13 +23,15 @@ def downloads(page, root, url, tmp):
     assert not any("/downloads/" in address for address in requests)
     page.click("#files summary")
     assert not any("/downloads/" in address for address in requests)
-    for path in (BLEND, REEL):
+    for path in (BLEND, REEL, BUNDLE):
         with page.expect_download() as saved:
             page.click(f'#files a[href="{path}"]')
         target = tmp / Path(path).name
         assert saved.value.suggested_filename == target.name
         saved.value.save_as(target)
         assert target.read_bytes() == (root / path).read_bytes()
+        if path == BUNDLE:
+            verify_archive(target)
     page.click('.top a[href="review.html"]')
     page.click("#begin")
     page.wait_for_function("source.readyState>=2")

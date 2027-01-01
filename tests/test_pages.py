@@ -20,10 +20,11 @@ def test_public_tree_allowlist_and_project_prefix(tmp_path, monkeypatch):
 
     monkeypatch.setattr(pages.reel, "package", reel)
     monkeypatch.setattr(pages.library, "library", library)
+    monkeypatch.setattr(pages.handoff, "package", lambda p: p.write_bytes(b"bundle"))
     site = tmp_path / "motion-forge"
     rev = "a" * 40
     assert pages.build(site, rev) == pages.inspect(site)
-    assert len(pages.ALLOW) == 48
+    assert len(pages.ALLOW) == 49
     for key in ASSETS:
         assert (site / "assets" / (key + ".bvh")).read_bytes() == Path(
             f"assets/{key}.bvh"

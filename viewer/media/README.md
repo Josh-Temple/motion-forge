@@ -15,3 +15,5 @@ CMU Graphics Lab 収録、Bruce Hahne による BVH 変換、[固定ミラー](h
 [tripod.mp4](tripod.mp4) は自作の六脚機構の脚の順序と支持時間の比較。上の 3 視点と真上。実際の昆虫の映像や関節位置を含まない。[位相の調査](../../research/GAIT.md) を参照。
 
 [swing.mp4](swing.mp4) は遊脚の補正について、走行・跳躍・立て直しを各 40 コマで比較。左が自作 B、右が補正案。この追加例は 60 fps。[追試結果](../../research/SWING.md) を参照。
+
+[turn_run.mp4](turn_run.mp4) は [同じ制作指示](../../examples/turn_run.plan.json) からの自作 2 案。振り向きから走行減速へ移る 4.75〜6.75 秒を 60 fps の同じ時刻で比較した。左は 0.30 秒の位置補間、右は 0.60 秒の水平速度補間と踵の調整。[判定条件と失敗例](../../research/SEQUENCES.md) を参照。

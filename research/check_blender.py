@@ -5,6 +5,7 @@ produced by this example. It is not a general glTF importer.
 """
 
 import json
+import shutil
 import struct
 import subprocess
 import tempfile
@@ -13,10 +14,10 @@ from pathlib import Path
 import numpy as np
 
 from motion_forge import load
-from motion_forge.authoring import ACTIONS
 from motion_forge.rotation import matrices, mix
 
 from .corpus import write_rows
+from .viewer import ASSETS
 
 
 def decode_glb(path, times):
@@ -83,7 +84,11 @@ def decode_glb(path, times):
     return result
 
 
-def check(action):
+def check(action, *, keep_glb=None):
+    if action not in ASSETS:
+        raise ValueError("expected a distributed asset")
+    if keep_glb is not None and keep_glb.exists():
+        raise FileExistsError(keep_glb)
     bvh = Path("assets") / (action + ".bvh")
     c = load(bvh)
     with tempfile.TemporaryDirectory() as tmp:
@@ -95,6 +100,7 @@ def check(action):
                 "--threads",
                 "2",
                 "--factory-startup",
+                "--disable-autoexec",
                 "--python-exit-code",
                 "1",
                 "--python",
@@ -125,8 +131,10 @@ def check(action):
         gltf = decode_glb(out / "clip.glb", np.arange(len(c)) / c.fps)
         gltf_err = float(abs(pos - np.stack([gltf[k] for k in audit["names"]], axis=1)).max())
         print(action, blender_err, gltf_err, flush=True)
-        if max(blender_err, gltf_err) > 1e-4:
+        if not np.isfinite([blender_err, gltf_err]).all() or max(blender_err, gltf_err) > 1e-4:
             raise ValueError("position discrepancy above 0.1 mm")
+        if keep_glb is not None:
+            shutil.copyfile(out / "clip.glb", keep_glb)
         return dict(
             action=action,
             frames=len(c),
@@ -137,4 +145,4 @@ def check(action):
 
 
 if __name__ == "__main__":
-    write_rows(Path("reports/blender.csv"), [check(action) for action in [*ACTIONS, "sequence"]])
+    write_rows(Path("reports/blender.csv"), [check(action) for action in ASSETS])
