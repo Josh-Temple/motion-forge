@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#142d2b">
-<meta name="description" content="10 種の自作モーションを 2 本ずつつなぎ、同時再生で比較。手元の BVH も端末内で範囲、速さ、左右の反転を編集して保存できます。">
-<title>Motion Forge · BVH 編集</title>
-<link rel="stylesheet" href="site.css?v=71037b5ca3d7">
-<link rel="stylesheet" href="studio.css?v=71037b5ca3d7">
+<meta name="description" content="自作モーションをつないで比較。手元の BVH や Motion Forge の JSON も端末内で編集できます。接地と出典を残すには JSON で保存します。">
+<title>Motion Forge · モーション編集</title>
+<link rel="stylesheet" href="site.css?v=b484b2f202d9">
+<link rel="stylesheet" href="studio.css?v=b484b2f202d9">
 </head>
-<body data-published data-revision="71037b5ca3d7de58b3911ef8271ce4adf391fd96" data-assets="assets/">
+<body data-published data-revision="b484b2f202d9d4fe0b5b04c06d1f6fc088a3a3ea" data-assets="assets/">
 <header class="top"><div>
 <span class="brand" lang="en"><svg class="logo" viewBox="0 0 36 36" aria-hidden="true"><path d="M4 25 11 10l7 16 7-16 7 15"/><g fill="#142d2b"><circle cx="11" cy="10" r="3"/><circle cx="25" cy="10" r="3"/><circle cx="18" cy="26" r="3"/></g></svg>Motion Forge</span>
 <span class="tag">PHASE 01</span>
@@ -20,8 +20,8 @@
   <h1 id="studio-title">モーション編集</h1>
   <div class="sources" id="single-sources">
     <select id="motion" aria-label="素材を選ぶ"></select>
-    <button id="open" class="plain" aria-label="BVHを開く"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19V5h7l2 2h9v4M3 19h16l3-8H6z"/></svg>BVHを開く</button>
-    <input id="file" type="file" accept=".bvh" hidden>
+    <button id="open" class="plain" aria-label="BVH・JSON を開く"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19V5h7l2 2h9v4M3 19h16l3-8H6z"/></svg>BVH・JSON<span>を開く</span></button>
+    <input id="file" type="file" accept=".bvh,.json,application/json" hidden>
   </div>
   <div class="sources" id="pair-sources" hidden>
     <select id="left-motion" aria-label="最初の動作"></select>
@@ -46,11 +46,11 @@
     <summary><span id="difference"></span>　<span>計測と計画</span></summary>
     <p id="join-stats"></p>
     <p>2 本の元の動作と、あらかじめ検査した接続部分の変更を組み合わせます。速度差は、重複区間と前後 0.1 秒で関節の移動速度が 1 コマでどれだけ変わったかの最大値です。小さいほど最大の変化が緩やかです。自然さは映像で確認します。</p>
-    <p>数値と制作計画は追加編集前の値です。範囲・速さ・左右反転・逆再生は各案で別々に編集し、下の BVH 保存で反映できます。</p>
+    <p>数値と制作計画は追加編集前の値です。範囲・速さ・左右反転・逆再生は各案で別々に編集し、下の BVH または JSON の保存で反映できます。</p>
     <div class="join-links">
       <button class="plain" id="join-peak">速度差の最大へ</button>
       <button class="plain" id="save-plan">制作計画を保存</button>
-      <a href="https://github.com/Josh-Temple/motion-forge/blob/71037b5ca3d7de58b3911ef8271ce4adf391fd96/research/SEQUENCES.md">検査の手順</a>
+      <a href="https://github.com/Josh-Temple/motion-forge/blob/b484b2f202d9d4fe0b5b04c06d1f6fc088a3a3ea/research/SEQUENCES.md">検査の手順</a>
     </div>
   </details>
 </section>
@@ -93,6 +93,10 @@
       <output for="seek" id="position" aria-live="off"></output>
       <label><input id="repeat" type="checkbox" checked>繰り返す</label>
     </div>
+    <div class="bar" id="marked" hidden>
+      <span id="spot" role="status"></span>
+      <button id="return-check">検査に戻る</button>
+    </div>
   </section>
   <section class="card" id="edits" aria-labelledby="edit-title">
     <div class="bar">
@@ -121,8 +125,31 @@
     <p id="unsupported" class="note" hidden>左右反転は、Left / Right という接頭辞で対になった左右対称の骨格で使えます。</p>
     <div class="result">
       <div id="summary" aria-live="polite"></div>
-      <button id="save" class="primary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>編集したBVHを保存</button>
+      <div id="units" hidden>
+        <label>元の BVH の単位<select id="unit">
+          <option value="">未指定</option>
+          <option value="1">m</option><option value="0.01">cm</option><option value="0.001">mm</option>
+        </select></label>
+        <p class="note">右手系・Y 上・正面 +Z の場合に単位を選ぶと、JSON に変換できます。BVH の保存は元の単位のままです。</p>
+      </div>
+      <div class="exports">
+        <button id="save" class="primary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>BVHを保存</button>
+        <button id="save-json" class="plain" aria-describedby="format-note">JSONを保存</button>
+      </div>
+      <p class="note" id="format-note"></p>
+      <p id="save-error" role="alert" hidden></p>
     </div>
+    <details id="audit">
+      <summary>編集後の検査<span>回転・速度・接地</span></summary>
+      <div id="floor-setting" class="bar" hidden>
+        <label for="floor">床の高さ Y（m）</label>
+        <input type="number" step="any" id="floor" min="-1000000000" max="1000000000" placeholder="未指定">
+      </div>
+      <p class="note" id="audit-note" role="status"></p>
+      <div id="measurements"></div>
+      <p class="note" id="audit-help">矢印のある数値を押すと最大のコマに移動し、関節を橙で示します。自然さや荷重の判定は含みません。</p>
+      <button id="save-report" class="plain">検査レポートを保存</button>
+    </details>
     <p class="note" id="source"></p>
     <div class="related">
       <a id="compare" hidden>この素材の比較を見る</a>
@@ -148,14 +175,14 @@
     <p class="note" id="measure"></p>
     <div id="support" hidden>
       <div class="bar">
-        <h2>接地の計画</h2>
+        <h2 id="support-title">接地の計画</h2>
         <div id="changes">
           <button class="plain" id="earlier" aria-label="前の接地切り替え">← 前へ</button>
           <button class="plain" id="later" aria-label="次の接地切り替え">次へ →</button>
         </div>
       </div>
-      <div id="bands" role="group" aria-label="素材の時刻と部位別の支持予定"></div>
-      <p class="note">色帯は支える予定の区間です。押すとその時刻の足先を調べられます。計画は接触センサーによる実測値ではありません。BVH にこの注釈は保存されません。</p>
+      <div id="bands" role="group" aria-label="素材の時刻と部位別の支持区間"></div>
+      <p class="note"><span id="support-note">色帯は支える予定の区間です。接触センサーの実測値ではありません。</span>押すとその時刻の関節を調べられます。接地の注釈は JSON で保存できます。</p>
     </div>
   </section>
 </div>
@@ -166,12 +193,14 @@
 <li>「つなぐ」は未編集の人型 10 動作から異なる 2 本を選ぶ機能です。順番は左から右です。「接続へ」で橙の目印の先頭へ移動します。固定案と自動案は同じカメラ・時刻で切り替わります。短い方の終端を越えたらその最終コマを表示します。同じ案なら固定ボタンは無効です。手元の BVH や編集中の範囲を接続する機能はありません。</li>
 <li>四隅のボタンでプレビューを拡大。「2案比較」では編集前の接続部分と前後 0.5 秒を同時再生します。速度差を押すと変化が最大のコマへ移動し、該当する関節が橙色になります。閉じると選択中の案でそのコマを確認できます。</li>
 <li>ドラッグで角度変更。キーボードはスペースで再生・停止、左右キーでコマ送り。追従はルートの水平移動にカメラを合わせます。グラフ横の小さな姿勢は常に追従し、選んだ関節に橙の点を付けます。カメラと追従はプレビューだけに反映されます。</li>
-<li>速さは BVH のコマ間隔を変更します。秒数は先頭から最終コマまでです。逆再生でもタイムラインの番号は素材の順です。力学的な妥当性や接地は補正しません。Blender での読み込み時は出力の fps に合わせてください。</li>
-<li>この画面を開いている間は素材ごとに編集を保持します。画面移動・再読み込みで消えます。同梱素材は「編集リンク」で範囲や視点を共有できます。手元の BVH は直近の 1 本だけを端末内で扱い、送信・自動保存しません。別のファイルを開く前に保存し、公開前に素材の利用条件を確認してください。</li>
-<li>Y 上、+Z 正面を想定します。4 MiB、末端込み 256 関節、24,000 コマ、関節数 × コマ数 18 万、チャンネル数 × コマ数 90 万まで。大きい素材は Python 版で切り出してください。</li>
+<li>速さはコマ間隔を変更します。秒数は先頭から最終コマまでです。逆再生でもタイムラインの番号は素材の順です。力学的な妥当性や接地は補正しません。Blender での読み込み時は出力の fps に合わせてください。</li>
+<li>「JSONを保存」で接地と出典、編集履歴を含む動作を保存し、「BVH・JSONを開く」で再編集できます。手元の BVH に接地情報はありません。手元の JSON は出典や独自の注釈も引き継ぎます。注釈内の時刻は元の素材に対する値です。人に渡す前に内容をご確認ください。</li>
+<li>「編集後の検査」は保存する区間で計算します。回転差は隣り合う局所回転の角度、速度差は 1 コマごとの世界速度ベクトルの差の大きさです。滑りは連続して支持する 2 コマの水平移動から求めます。浮きは支持中、床への侵入は支持指定のある部位の全コマを対象にします。手元の動作には床を仮定しません。必要に応じて床の高さを入力してください。</li>
+<li>この画面を開いている間は素材ごとに編集を保持します。画面移動・再読み込みで消えます。同梱素材は「編集リンク」で範囲や視点を共有できます。手元のファイルは直近の 1 本だけを端末内で扱い、送信・自動保存しません。別のファイルを開く前に保存し、公開前に素材の利用条件を確認してください。</li>
+<li>Y 上、+Z 正面を想定します。読込は BVH 4 MiB、動作の共通 JSON（motion-forge/1）24 MiB、末端込み 256 関節、24,000 コマ、関節数 × コマ数 18 万、BVH のチャンネル数 × コマ数 90 万まで。大きい素材は Python 版で切り出してください。</li>
 </ul>
 </details>
-<p class="note">同梱の 14 本は Motion Forge で生成した自作素材です。四脚・六脚は運動学を試す簡略機構です。比較映像の実測データは含みません。<a href="https://github.com/Josh-Temple/motion-forge/blob/71037b5ca3d7de58b3911ef8271ce4adf391fd96/assets/README.md">収録仕様と利用条件</a></p>
+<p class="note">同梱の 14 本は Motion Forge で生成した自作素材です。四脚・六脚は運動学を試す簡略機構です。比較映像の実測データは含みません。<a href="https://github.com/Josh-Temple/motion-forge/blob/b484b2f202d9d4fe0b5b04c06d1f6fc088a3a3ea/assets/README.md">収録仕様と利用条件</a></p>
 </main>
 <dialog id="scope" aria-labelledby="scope-title">
   <div class="bar">
@@ -191,11 +220,13 @@
     </div>
   </form>
 </dialog>
-<script src="data.js?v=71037b5ca3d7"></script>
-<script src="share.js?v=71037b5ca3d7"></script>
-<script src="bvh.js?v=71037b5ca3d7"></script>
-<script src="support.js?v=71037b5ca3d7"></script>
-<script src="stitch.js?v=71037b5ca3d7"></script>
-<script src="studio.js?v=71037b5ca3d7"></script>
+<script src="data.js?v=b484b2f202d9"></script>
+<script src="share.js?v=b484b2f202d9"></script>
+<script src="bvh.js?v=b484b2f202d9"></script>
+<script src="exchange.js?v=b484b2f202d9"></script>
+<script src="diagnostics.js?v=b484b2f202d9"></script>
+<script src="support.js?v=b484b2f202d9"></script>
+<script src="stitch.js?v=b484b2f202d9"></script>
+<script src="studio.js?v=b484b2f202d9"></script>
 </body>
 </html>

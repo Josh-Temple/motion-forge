@@ -64,6 +64,7 @@ function editorLink() {
   const href = el("mask").checked ? editor : editor+suffix;
   studio.setAttribute("href",href);
   el("edit").setAttribute("href",href);
+  el("audit-link").setAttribute("href",el("mask").checked ? editor : href+"&audit=1");
   const next = studies[index].id==="run_brake" ? "walk_stop" : "run_brake";
   el("stitch").setAttribute("href",el("mask").checked ? editor :
     editor+"#motion="+studies[index].id+"&next="+next);

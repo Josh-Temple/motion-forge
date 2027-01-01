@@ -107,7 +107,7 @@ function drawPose() {
     }
     return;
   }
-  render(pose, camera);
+  render(pose, camera, marked?.index ?? -1);
   drawInset();
 }
 
@@ -121,7 +121,12 @@ function measure() {
     const intervals = (i > 0 && i < points.length-1) ? 2 : 1;
     return Math.hypot(b[j]-a[j],b[j+2]-a[j+2])*edits.speed/(clip.dt*intervals);
   });
-  const unit = (id ? "m" : "素材単位") + (height ? "" : "/s");
+  const metric = id || clip.doc || el("unit").value;
+  if (!id && !clip.doc && metric) {
+    const scale = Number(el("unit").value);
+    values.forEach((v,i)=>{ values[i]=v*scale; });
+  }
+  const unit = (metric ? "m" : "素材単位") + (height ? "" : "/s");
   const lo = Math.min(0,...values), hi = Math.max(0,...values);
   graph = {values, unit, lo, hi};
   el("measure").textContent = (height ? "Y 座標。床は推定していません。" :
@@ -147,28 +152,36 @@ function drawChart() {
   el("value").textContent = (frame+1)+" コマ　"+precision(values[frame])+" "+unit;
 }
 
-// BVH does not carry contact masks. These indexed intervals have been reproduced
-// from the procedural scores and checked against the exact distributed assets.
+// A local JSON can carry masks for any subset of joints, even one side only.
+// Only bundled BVHs have independently checked companion sheets.
 let bands = [], boundaries = [];
+function sheetForClip() {
+  return clip.sheet || pair?.data || (id ? planned[id] : null);
+}
 function loadBands() {
-  const sheet = pair?.data || (id && planned[id]);
+  const sheet = sheetForClip();
   const n = clip.rows.length;
   bands = []; boundaries = [];
   el("bands").replaceChildren();
-  el("support").hidden = !sheet || sheet.frames !== n;
+  el("support").hidden = !sheet || sheet.frames !== n || !Object.keys(sheet.tracks).length;
+  el("to-chart").textContent = el("support").hidden ? "関節の動き ↓" : "関節・接地 ↓";
   if (el("support").hidden) return;
+  el("support-title").textContent = id ? "接地の計画" : "接地の記録";
+  el("support-note").textContent = id ?
+    "色帯は支える予定の区間です。接触センサーの実測値ではありません。" :
+    "色帯はファイルにある支持区間です。測定・推定・計画の区別は出典を確認してください。";
   const changes = new Set();
-  for (const name of Object.keys(sheet.tracks)) {
-    const index = clip.joints.findIndex(j => j.name === name);
-    if (index < 0) { el("support").hidden = true; return; }
-    const side = name.startsWith("Left") ? "left" : "right";
-    const source = edits.mirror ? name.replace(/^(Left|Right)/,s => s === "Left" ? "Right" : "Left") : name;
+  for (const [index,{name}] of clip.joints.entries()) {
+    const source = edits.mirror ? BVH.pair(name) : name;
+    if (!Object.hasOwn(sheet.tracks,source)) continue;
+    const side = name.startsWith("Right") ? "right" : "left";
     const intervals = sheet.tracks[source];
     const button = document.createElement("button");
     button.type = "button";
     button.className = "band "+side;
     const label = document.createElement("span");
-    label.textContent = jointLabel(name);
+    label.textContent = id ? jointLabel(name) : name;
+    label.title = name;
     const bar = document.createElement("span");
     bar.className = "strip";
     const flag = document.createElement("span");
@@ -191,16 +204,16 @@ function loadBands() {
       seek(k);
     };
     el("bands").append(button);
-    bands.push({button,flag,intervals,name,index});
+    bands.push({button,flag,intervals,name,index,mask:clip.doc?.contacts[source]});
   }
   boundaries = [...changes].sort((a,b) => a-b);
 }
 function showBands() {
   if (el("support").hidden) return;
   el("bands").style.setProperty("--time",100*(frame+.5)/clip.rows.length+"%");
-  for (const {button,flag,intervals,index} of bands) {
-    const down = intervals.some(([a,b])=>a<=frame && frame<b);
-    const status = down ? "支持" : "遊脚";
+  for (const {button,flag,intervals,index,mask} of bands) {
+    const down = mask ? mask[frame] : intervals.some(([a,b])=>a<=frame && frame<b);
+    const status = down ? "支持" : id ? "遊脚" : "なし";
     if (flag.textContent !== status) {
       flag.textContent = status;
       flag.classList.toggle("down",down);
@@ -269,13 +282,13 @@ function seek(n) {
 }
 function refresh(next, rebuild = false) {
   pause();
+  el("save-error").hidden = true;
   const {first,last,speed,mirror,reverse} = next;
   const n = clip.rows.length;
   const changedRig = rebuild || mirror !== edits.mirror;
   if (changedRig) {
-    const evaluate = item => item.rows.map(row => BVH.fk(item.joints,mirror ? BVH.reflect(item,row) : row));
-    points = evaluate(clip);
-    otherPoints = pair?.other ? evaluate(pair.other) : [];
+    points = Forge.evaluate(clip,mirror);
+    otherPoints = pair?.other ? Forge.evaluate(pair.other,mirror) : [];
     fitCamera();
   }
   edits = next;
@@ -291,6 +304,7 @@ function refresh(next, rebuild = false) {
     ((last-first)*clip.dt/speed).toFixed(3)+" 秒";
   el("undo").disabled = !undo.length; el("redo").disabled = !redo.length;
   el("reset").disabled = first === 0 && last === n-1 && speed === 1 && !mirror && !reverse;
+  inspectEdits();
   measure();
   display(rebuild ? frame : clamp(frame, first,last));
 }
@@ -330,7 +344,7 @@ function jointLabel(name) {
 // A session contains edit parameters only. Never serialize the local File or
 // include its name in a link. Discard the old session when the file is replaced.
 function snapshot() {
-  return {edits,undo,redo,frame,angle:topView ? "top" : yaw,follow:el("follow").checked,
+  return {edits,undo,redo,frame,floor:el("floor").value,angle:topView ? "top" : yaw,follow:el("follow").checked,
     joint:Number(el("joint").value),metric:el("metric").value};
 }
 function sessionKey() {
@@ -353,6 +367,7 @@ function settings(config, n, defaultJoint) {
   const manyLegs = id === "quadruped" || id === "tripod";
   const fallback = manyLegs ? "top" : 45;
   const follow = !!pair || id === "turn_run" || id === "sequence" || manyLegs;
+  const floor=params.get("floor");
   return {
     edits:{first:first-1,last:last-1,speed:speed % 5 ? 1 : speed/100,
       mirror:!!clip.reflection && params.get("mirror")==="1",reverse:params.get("reverse")==="1"},
@@ -361,6 +376,7 @@ function settings(config, n, defaultJoint) {
     follow:!!read("follow",0,1,Number(follow)),
     joint:read("joint",0,clip.joints.length-1,defaultJoint),
     metric:params.get("metric")==="speed" ? "speed" : "height",
+    floor:floor==="none" ? "" : floor && Math.abs(Number(floor))<=1e9 ? String(Number(floor)) : undefined,
     undo:[],redo:[]
   };
 }
@@ -376,8 +392,7 @@ async function load(item, file = null, config = null, sequence = null) {
   try {
     let decoded, assembled = null;
     if (file) {
-      if (file.size > BVH.maxBytes) throw new Error("4 MiB 以下の BVH を選んでください。");
-      decoded = BVH.decode(await file.text());
+      decoded = await Forge.read(file);
     } else {
       try {
         if (sequence) {
@@ -388,7 +403,7 @@ async function load(item, file = null, config = null, sequence = null) {
         if (request.signal.aborted) return;
         el("retry").onclick = () => load(item,null,config,sequence);
         error(location.protocol === "file:" ?
-          "手元の BVH は「BVHを開く」で選択できます。つなぐ機能は単体 HTML 版か公開版を使ってください。" :
+          "「BVH・JSONを開く」で手元の素材を選べます。つなぐ機能は単体 HTML 版か公開版を使ってください。" :
           "素材を読み込めません。接続を確認して再試行してください。",location.protocol !== "file:");
         return;
       }
@@ -396,7 +411,10 @@ async function load(item, file = null, config = null, sequence = null) {
     if (request.signal.aborted) return;
     const previous = clip && snapshot();
     if (clip) sessions.set(sessionKey(),previous);
-    if (file && file !== local) sessions.delete("");
+    if (file && file !== local) {
+      sessions.delete("");
+      el("unit").value = "";
+    }
     clip = decoded;
     pair = assembled;
     id = item?.id || "";
@@ -430,7 +448,9 @@ async function load(item, file = null, config = null, sequence = null) {
     el("compare").hidden = el("share").hidden = !id;
     el("compare").textContent = pair ? "最初の動作を比較" : ["tripod","quadruped"].includes(id) ?
       "六脚の比較を見る" : "この素材の比較を見る";
-    el("to-chart").textContent = id ? "関節・接地 ↓" : "関節の動き ↓";
+    el("floor").value = state.floor ?? (id ? "0" : "");
+    if (config) el("audit").open=config.get("audit")==="1";
+    setFormats();
     el("address").value = "";
     if (!id) {
       back.href = comparison;
@@ -483,6 +503,10 @@ function share() {
   query.set("follow",Number(state.follow));
   query.set("joint",state.joint);
   query.set("metric",state.metric);
+  if (el("audit").open) {
+    query.set("audit","1");
+    if (state.floor!=="0" && el("floor").validity.valid) query.set("floor",state.floor || "none");
+  }
   const online = /^https?:$/.test(location.protocol) && !window.libraryBVH;
   const base = online ? location.origin+location.pathname : "https://josh-temple.github.io/motion-forge/studio.html";
   const suffix = pair ? " → "+studies.find(x=>x.id===pair.second).name : "";
@@ -498,12 +522,144 @@ function download(content, name, type) {
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
-function save() {
+function setFormats() {
+  el("units").hidden = !!(id || clip.doc);
+  el("save-json").disabled = !id && !clip.doc && !el("unit").value;
+  el("save-error").hidden = true;
+  const hasTracks = Object.keys(sheetForClip()?.tracks ?? {}).length>0;
+  el("format-note").textContent = id ? "JSON には接地計画、出典、編集履歴も残ります。" :
+    clip.doc ? "JSON は"+(hasTracks ? "接地、" : "")+"出典欄と注釈を引き継ぎます。BVH は m 単位です。" :
+    "手元の BVH には接地情報がありません。JSON では出典が未登録になります。";
+}
+function exportOrigin() {
+  if (!id) return {scale:Number(el("unit").value)};
+  const assets=(pair ? [id,pair.second] : [id]).map(key=>({
+    path:"assets/"+key+".bvh",sha256:planned[key].sha256,sources:planned[key].sources,
+    revision:document.body.dataset.revision
+  }));
+  const join=pair ? {
+    plan:Stitch.recipe(pair),overlap_frames:pair.data.overlap,travel:pair.data.travel,
+    heel:pair.data.heel,warnings:pair.data.warnings
+  } : null;
+  return {scale:1,sheet:sheetForClip(),assets,join};
+}
+function save(asJson) {
+  el("save-error").hidden = true;
   try {
-    download(BVH.encode(clip,edits),
-      (sessionKey() || "local")+"-"+(edits.first+1)+"-"+(edits.last+1)+"-edit.bvh",
-      "text/plain;charset=utf-8");
-  } catch (e) { error(e.message); }
+    const name=takeName();
+    if (asJson) download(Forge.json(clip,edits,exportOrigin()),name+".json","application/json");
+    else download(Forge.bvh(clip,edits),name+".bvh","text/plain;charset=utf-8");
+  } catch (e) {
+    el("save-error").textContent = e.message;
+    el("save-error").hidden = false;
+  }
+}
+
+// Edits are measured in output order. The timeline and contact bands stay in
+// source order, so even a reversed take can be inspected in its original context.
+const readouts = [
+  ["angle_step_max_deg","最大回転差",1,"°"],
+  ["velocity_change_max_m_s","最大速度差",1," m/s"],
+  ["root_speed_peak_m_s","ルート最高速",1," m/s"],
+  ["rest_length_error_max_m","骨長の最大差",1000," mm"],
+  ["slide_mean_m_s","平均滑り",1000," mm/s"],
+  ["slide_peak_m_s","最大滑り",1000," mm/s"],
+  ["float_max_m","支持中の浮き",1000," mm"],
+  ["penetration_max_m","床への侵入",1000," mm"]
+];
+let checkResult=null, marked=null;
+function clearMark() {
+  marked=null;
+  el("marked").hidden=true;
+}
+function readout(value) {
+  if (value<1e-8) return "0";
+  if (value<.001) return "<0.001";
+  return value>=1e5 ? value.toExponential(2) : precision(value);
+}
+function showMeasurement(doc,key,title,scale,unit) {
+  const value=checkResult.metrics[key];
+  const peak=checkResult.peaks[key];
+  const active=peak && value*scale>=.001;
+  const row=document.createElement(active ? "button" : "div");
+  row.id="check-"+key;
+  row.className="bar";
+  const number=document.createElement("b");
+  number.textContent=value===null ? "算出不可" : readout(value*scale)+unit;
+  row.append(title,number);
+  el("measurements").append(row);
+  if (!active) return;
+  // Names of BVH end sites may differ, but their indices are unchanged here.
+  const j=doc.rig.names.indexOf(peak.joint);
+  const name=id ? jointLabel(clip.joints[j].name) : peak.joint;
+  const at=name+"・素材 "+(peak.source_frame+1)+" コマ目";
+  const label=title+" "+number.textContent+"　"+at;
+  row.setAttribute("aria-label",label+"へ移動");
+  row.onclick=()=>{
+    el("joint").value=j;
+    el("metric").value=key.includes("speed") || key.includes("slide") ? "speed" : "height";
+    marked={index:j,row};
+    el("spot").replaceChildren(title+" "+number.textContent,document.createElement("wbr"),"　"+at);
+    el("marked").hidden=false;
+    measure();
+    seek(peak.source_frame);
+    focusSection("stage");
+  };
+}
+function inspectEdits() {
+  clearMark();
+  checkResult=null;
+  if (!el("audit").open) return;
+  const message=el("audit-note");
+  el("measurements").replaceChildren();
+  el("save-report").hidden=el("audit-help").hidden=true;
+  const tracks=Object.keys(sheetForClip()?.tracks ?? {}).length;
+  el("floor-setting").hidden=!tracks;
+  if (el("save-json").disabled) {
+    message.textContent="検査には元の BVH の単位を選んでください。";
+    return;
+  }
+  const input=el("floor");
+  if (tracks && !input.validity.valid) {
+    message.textContent="床の高さを m 単位で入力するか、空欄にしてください。";
+    return;
+  }
+  try {
+    const doc=Forge.edited(clip,edits,exportOrigin());
+    const floor=tracks && input.value!=="" ? input.valueAsNumber : null;
+    checkResult=MotionCheck.measure(doc,floor);
+    checkResult.edit=doc.meta.history.at(-1);
+    for (const peak of Object.values(checkResult.peaks)) {
+      if (peak) peak.source_frame=edits.reverse ? edits.last-peak.frame : edits.first+peak.frame;
+    }
+    const n=checkResult.frames;
+    message.textContent=n+" コマ・"+precision(doc.fps)+" fps。"+
+      (!tracks ? "接地の指定がないため、滑りや床との距離は不明です。" :
+        tracks+" 部位、連続支持 "+checkResult.support_pairs+" 組。"+
+        (floor===null ? "床未指定のため浮きと侵入は不明です。" : ""))+
+      (n<3 ? "速度差の計算には 3 コマ以上必要です。" : "");
+    for (const args of readouts) showMeasurement(doc,...args);
+    el("save-report").hidden=el("audit-help").hidden=false;
+  } catch (e) {
+    message.textContent=e.message;
+  }
+}
+el("audit").ontoggle=()=>{ inspectEdits(); if (clip) drawPose(); };
+el("floor").oninput=()=>{ inspectEdits(); drawPose(); };
+el("return-check").onclick=()=>{
+  const row=marked?.row;
+  clearMark();
+  drawPose();
+  if (row?.isConnected) {
+    row.focus({preventScroll:true});
+    row.scrollIntoView({block:"center"});
+  }
+};
+el("save-report").onclick=()=>{
+  if (checkResult) download(JSON.stringify(checkResult,null,2)+"\n",takeName()+".check.json","application/json");
+};
+function takeName() {
+  return (sessionKey() || "local")+"-"+(edits.first+1)+"-"+(edits.last+1)+"-edit";
 }
 
 function selectPair() {
@@ -746,7 +902,9 @@ el("reverse").onchange = e => edit({reverse:e.target.checked});
 el("reset").onclick = () => edit(defaults(clip.rows.length));
 el("undo").onclick = () => restore(undo,redo);
 el("redo").onclick = () => restore(redo,undo);
-el("save").onclick = save;
+el("save").onclick = () => save(false);
+el("save-json").onclick = () => save(true);
+el("unit").onchange = () => { setFormats(); inspectEdits(); measure(); drawChart(); drawPose(); };
 el("compare").onfocus = el("compare").onpointerdown = updateLink;
 el("open").onclick = () => { pause(); el("file").click(); };
 el("file").onchange = e => {
