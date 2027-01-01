@@ -139,7 +139,15 @@ def inline_files(html, root, template):
         tag = f'<link rel="stylesheet" href="{name}">'
         if tag in html:
             html = html.replace(tag, "<style>" + (root / name).read_text("utf-8") + "</style>")
-    for name in ("bvh.js", "support.js", "share.js", "studio.js", "review.js", "player.js"):
+    for name in (
+        "bvh.js",
+        "support.js",
+        "share.js",
+        "stitch.js",
+        "studio.js",
+        "review.js",
+        "player.js",
+    ):
         tag = f'<script src="{name}"></script>'
         if tag in html:
             html = html.replace(tag, "<script>" + (root / name).read_text("utf-8") + "</script>")
@@ -167,6 +175,12 @@ def package(path=None, *, review=False, studio=False):
         template = "studio.html"
         library = {key: Path(f"assets/{key}.bvh").read_text("utf-8") for key in ASSETS}
         script += "window.libraryBVH=" + json.dumps(library).replace("<", "\\u003c") + ";"
+        pairs = {k: json.loads((out / "pairs" / (k + ".json")).read_text("utf-8")) for k in ACTIONS}
+        script += (
+            "window.pairData="
+            + json.dumps(pairs, separators=(",", ":")).replace("<", "\\u003c")
+            + ";"
+        )
     else:
         template = "review.html" if review else "index.html"
         media = {

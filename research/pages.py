@@ -23,6 +23,7 @@ STATIC = (
     "player.js",
     "bvh.js",
     "support.js",
+    "stitch.js",
     "studio.js",
     "share.js",
     "review.js",
@@ -32,12 +33,14 @@ BLEND = "downloads/motion-forge-swing.blend"
 BUNDLE = "downloads/motion-forge-assets.zip"
 REPO = "https://github.com/Josh-Temple/motion-forge/blob/"
 VIDEOS = tuple(f"media/{name}.mp4" for name in (*ACTIONS, *EXTRA_VIDEOS))
+PAIRS = tuple(f"pairs/{name}.json" for name in ACTIONS)
 MOTIONS = tuple(f"assets/{name}.bvh" for name in ASSETS)
 ALLOW = frozenset(
     (
         *PAGES,
         *STATIC,
         *VIDEOS,
+        *PAIRS,
         *MOTIONS,
         REEL,
         BLEND,
@@ -97,7 +100,7 @@ def assemble(root, revision):
         raise ValueError("expected a complete Git source revision")
     root.mkdir(parents=True, exist_ok=False)
     (root / ".nojekyll").touch()
-    for f in (*STATIC, *VIDEOS, *MOTIONS):
+    for f in (*STATIC, *VIDEOS, *PAIRS, *MOTIONS):
         src = Path(f) if f in MOTIONS else Path("viewer", f)
         dest = root / f
         dest.parent.mkdir(exist_ok=True)
@@ -141,7 +144,7 @@ def source_revision():
     """Fail if the inputs for the Pages copy differ from the linked Git snapshot."""
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     required = [
-        *(f"viewer/{name}" for name in (*PAGES, *STATIC, *VIDEOS, "media/README.md")),
+        *(f"viewer/{name}" for name in (*PAGES, *STATIC, *VIDEOS, *PAIRS, "media/README.md")),
         *MOTIONS,
         "assets/README.md",
         *(str(path) for path in handoff.REFERENCES.values()),

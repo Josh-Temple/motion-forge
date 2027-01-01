@@ -18,6 +18,13 @@ class Quiet(SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
+    def copyfile(self, source, outputfile):
+        try:
+            super().copyfile(source, outputfile)
+        except (ConnectionResetError, BrokenPipeError):
+            # Switching sources deliberately aborts the outstanding response.
+            self.close_connection = True
+
 
 @contextmanager
 def serve(directory="viewer"):

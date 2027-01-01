@@ -2,7 +2,7 @@
 
 骨格を読み込み、動作を作り、編集後の接地・関節・時間の変化を検査する Python ライブラリと CLI。人型の自作 10 動作と連続動作 2 本、四脚・六脚を各 1 本同梱。生成には実測原本や外部 API を必要としない。
 
-[公開版で比較](https://josh-temple.github.io/motion-forge/) · [BVH 編集](https://josh-temple.github.io/motion-forge/studio.html) · [視認テスト](https://josh-temple.github.io/motion-forge/review.html)
+[公開版で比較](https://josh-temple.github.io/motion-forge/) · [BVH 編集](https://josh-temple.github.io/motion-forge/studio.html) · [2 動作をつなぐ](https://josh-temple.github.io/motion-forge/studio.html#motion=walk_stop&next=run_brake) · [視認テスト](https://josh-temple.github.io/motion-forge/review.html)
 
 [検証報告](docs/REPORT.md) · [知見と次の実験](docs/KNOWLEDGE.md) · [取得目録・利用条件](docs/SOURCES.md) · [再実行](research/README.md) · [作業記録](docs/LOG.md)
 
@@ -13,6 +13,10 @@
 [比較画面](https://josh-temple.github.io/motion-forge/) では、映像を押して再生・一時停止。「連続再生」で選択中の動作から最後まで進む。通信量を抑えるため選択した動画だけ読み込む。「素材を保存」からその動作の比較 MP4 と自作 B の BVH、[通し映像](https://josh-temple.github.io/motion-forge/downloads/motion-forge-comparison.mp4) と [Blender 17 アクション](https://josh-temple.github.io/motion-forge/downloads/motion-forge-swing.blend) を取得できる。
 
 [自作 14 本を一括取得](https://josh-temple.github.io/motion-forge/downloads/motion-forge-assets.zip)（約 3 MB）。Blender や編集画面用の BVH、接地の計画を含む JSON、名前付きの足先を持つ GLB を収録。GLB はメッシュを持たない。用途に合った形式を [収録内容](assets/EXCHANGE.md) で選べる。
+
+**ブラウザで 2 本つなぐ**　[歩いて止まる → 走って減速](https://josh-temple.github.io/motion-forge/studio.html#motion=walk_stop&next=run_brake) を開き、「2案比較」で再生。固定 0.30 秒と自動 0.60 秒の案を同じカメラ・時刻で見比べる。各案の速度差を押すと変化が最大のコマに移動し、関節を橙の点で示す。閉じて採用する案を選び、必要な範囲や速さを変えて「編集したBVHを保存」を押す。単体でも四隅のボタンで拡大できる。
+
+対象は同梱の人型 10 動作から異なる 2 本、順番を含めて 90 組。固定案を維持した 29 組は比較ボタンを出さない。「計測と計画」で保存する JSON は編集前の接続を [CLI で作り直すための手順](research/SEQUENCES.md#ブラウザ上での接続と比較)。手元の BVH 同士の接続、[拾う → 運ぶ](https://josh-temple.github.io/motion-forge/studio.html#motion=pickup&next=carry) で手を荷物に固定する処理はブラウザには含まれない。
 
 オフラインでは ZIP を展開し、[viewer/index.html](viewer/index.html) をブラウザで開く。編集時にローカルの読み込みが制限された場合は「BVHを開く」で assets のファイルを選ぶ。下のコマンドで各画面を単体 HTML にもできる。単体版の各機能は通信不要で、別画面へのリンクとコマ共有は公開版につながる。
 

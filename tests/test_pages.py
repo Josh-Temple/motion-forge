@@ -24,7 +24,7 @@ def test_public_tree_allowlist_and_project_prefix(tmp_path, monkeypatch):
     site = tmp_path / "motion-forge"
     rev = "a" * 40
     assert pages.build(site, rev) == pages.inspect(site)
-    assert len(pages.ALLOW) == 49
+    assert len(pages.ALLOW) == 60
     for key in ASSETS:
         assert (site / "assets" / (key + ".bvh")).read_bytes() == Path(
             f"assets/{key}.bvh"
@@ -56,9 +56,11 @@ def test_standalone_has_no_external_page_loads(kind, tmp_path):
     assert "data-published data-revision" not in text
     if kind == "studio":
         assert "window.libraryBVH=" in text and "data:video" not in text
+        assert "window.pairData=" in text and text.count('"patch":[') == 151
         assert text.count("HIERARCHY\\nROOT Hips") == 12
         assert text.count("HIERARCHY\\nROOT Body") == 2
     else:
+        assert "window.pairData=" not in text
         assert text.count("data:video/mp4;base64,") == (10 if kind == "review" else 16)
         assert "window.libraryBVH=" not in text
     with pytest.raises(ValueError):

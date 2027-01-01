@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#142d2b">
-<meta name="description" content="自作モーションや手元の BVH を端末内で再生・編集。視点を回し、範囲や速さ、左右の反転を確かめて BVH に保存できます。">
+<meta name="description" content="10 種の自作モーションを 2 本ずつつなぎ、同時再生で比較。手元の BVH も端末内で範囲、速さ、左右の反転を編集して保存できます。">
 <title>Motion Forge · BVH 編集</title>
 <link rel="stylesheet" href="site.css">
 <link rel="stylesheet" href="studio.css">
@@ -13,20 +13,47 @@
 <header class="top"><div>
 <span class="brand" lang="en"><svg class="logo" viewBox="0 0 36 36" aria-hidden="true"><path d="M4 25 11 10l7 16 7-16 7 15"/><g fill="#142d2b"><circle cx="11" cy="10" r="3"/><circle cx="25" cy="10" r="3"/><circle cx="18" cy="26" r="3"/></g></svg>Motion Forge</span>
 <span class="tag">PHASE 01</span>
-<nav aria-label="メニュー"><a href="index.html">比較</a><a aria-current="page" href="studio.html">編集</a><a href="review.html">視認テスト</a></nav>
+<nav aria-label="メニュー"><a href="index.html">比較</a><a id="individual" aria-current="page" href="studio.html">編集</a><a id="combine" href="#motion=walk_stop&amp;next=run_brake">つなぐ</a><a href="review.html">視認テスト</a></nav>
 </div></header>
 <main>
 <div class="bar heading">
-  <h1>モーション編集</h1>
-  <div class="sources">
+  <h1 id="studio-title">モーション編集</h1>
+  <div class="sources" id="single-sources">
     <select id="motion" aria-label="素材を選ぶ"></select>
-    <button id="open" class="plain"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19V5h7l2 2h9v4M3 19h16l3-8H6z"/></svg>BVHを開く</button>
+    <button id="open" class="plain" aria-label="BVHを開く"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19V5h7l2 2h9v4M3 19h16l3-8H6z"/></svg>BVHを開く</button>
     <input id="file" type="file" accept=".bvh" hidden>
+  </div>
+  <div class="sources" id="pair-sources" hidden>
+    <select id="left-motion" aria-label="最初の動作"></select>
+    <button id="swap" aria-label="動作の順番を入れ替える" title="順番を入れ替える"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h17l-4-4M21 17H4l4 4"/></svg></button>
+    <select id="right-motion" aria-label="次の動作"></select>
   </div>
 </div>
 <noscript>編集には JavaScript が必要です。</noscript>
 <p id="status" role="status">素材を読み込んでいます…</p>
 <div id="error" role="alert" hidden><span></span> <button id="retry" hidden>再試行</button></div>
+<section id="assembly" class="card" aria-label="つなぎ方の比較" hidden>
+  <div class="bar">
+    <div class="tabs" role="group" aria-label="接続方法">
+      <button id="fixed-join">固定 0.30 秒</button>
+      <button id="auto-join">自動</button>
+    </div>
+    <button class="primary" id="duet" aria-haspopup="dialog" hidden>2案比較</button>
+    <button class="plain" id="unpair">単体へ</button>
+  </div>
+  <div id="warnings" hidden><p id="caution" role="status"></p><p id="spacer" aria-hidden="true"></p></div>
+  <details id="join-analysis">
+    <summary><span id="difference"></span>　<span>計測と計画</span></summary>
+    <p id="join-stats"></p>
+    <p>2 本の元の動作と、あらかじめ検査した接続部分の変更を組み合わせます。速度差は、重複区間と前後 0.1 秒で関節の移動速度が 1 コマでどれだけ変わったかの最大値です。小さいほど最大の変化が緩やかです。自然さは映像で確認します。</p>
+    <p>数値と制作計画は追加編集前の値です。範囲・速さ・左右反転・逆再生は各案で別々に編集し、下の BVH 保存で反映できます。</p>
+    <div class="join-links">
+      <button class="plain" id="join-peak">速度差の最大へ</button>
+      <button class="plain" id="save-plan">制作計画を保存</button>
+      <a href="https://github.com/Josh-Temple/motion-forge/blob/phase01/motion-research/research/SEQUENCES.md">検査の手順</a>
+    </div>
+  </details>
+</section>
 <div id="workspace" hidden>
   <section id="stage" class="card" aria-label="3D プレビュー" tabindex="-1">
     <div class="bar tools">
@@ -34,24 +61,36 @@
         <button>正面</button><button>側面</button><button>斜め</button><button>真上</button>
       </div>
       <label><input type="checkbox" id="follow">追従</label>
+      <button id="expand" aria-label="プレビューを拡大" aria-haspopup="dialog" title="プレビューを拡大"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg></button>
     </div>
-    <div id="canvas"><canvas id="pose" aria-label="骨格を棒と点で表示。横にドラッグして回転できます。"></canvas></div>
+    <div id="canvas">
+      <div class="screen">
+        <button class="peak" id="peak-fixed" hidden></button>
+        <canvas id="pose" aria-label="骨格を棒と点で表示。横にドラッグして回転できます。"></canvas>
+      </div>
+      <div class="screen" id="second-screen" hidden>
+        <button class="peak" id="peak-auto"></button>
+        <canvas id="peer" aria-label="自動案の骨格を固定案と同じ時刻と縮尺で表示"></canvas>
+      </div>
+    </div>
     <div class="camera">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c-2-6-17-5-17 2s16 8 18 1m-6-4 5 1 1-5M12 4v16"/></svg>
       <input type="range" id="yaw" min="-180" max="180" value="45" aria-label="カメラの水平角度">
       <output for="yaw" id="degrees">45°</output>
       <span id="orbit-note">横ドラッグで回転</span>
+      <button id="to-join" hidden>接続へ</button>
+      <span id="duet-hint" hidden>上の数値でピークへ</span>
       <button id="to-chart">関節・接地 ↓</button>
     </div>
     <div id="timeline">
-      <div id="ruler"><div id="selection"></div></div>
+      <div id="ruler"><div id="selection"></div><div id="join-area" hidden></div></div>
       <input id="seek" type="range" min="1" max="2" value="1" aria-label="素材のコマ">
     </div>
     <div class="bar transport">
       <button class="primary" id="play" aria-label="再生"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M7 4v16l12-8z"/></svg></button>
       <button id="back" aria-label="1 コマ戻る"><svg viewBox="0 0 24 24"><path d="M5 5v14M18 5l-9 7 9 7z"/></svg></button>
       <button id="forward" aria-label="1 コマ進む"><svg viewBox="0 0 24 24"><path d="M19 5v14M6 5l9 7-9 7z"/></svg></button>
-      <output for="seek" id="position"></output>
+      <output for="seek" id="position" aria-live="off"></output>
       <label><input id="repeat" type="checkbox" checked>繰り返す</label>
     </div>
   </section>
@@ -102,7 +141,7 @@
         <span>姿勢を拡大 ↑</span>
       </button>
       <div>
-        <div class="bar chart-info"><output id="value"></output><span>グラフを押して移動</span></div>
+        <div class="bar chart-info"><output id="value" aria-live="off"></output><span>グラフを押して移動</span></div>
         <canvas id="chart" aria-label="素材の時系列グラフ。薄緑が編集範囲"></canvas>
       </div>
     </div>
@@ -115,7 +154,7 @@
           <button class="plain" id="later" aria-label="次の接地切り替え">次へ →</button>
         </div>
       </div>
-      <div id="bands" aria-label="素材の時刻と部位別の支持予定"></div>
+      <div id="bands" role="group" aria-label="素材の時刻と部位別の支持予定"></div>
       <p class="note">色帯は支える予定の区間です。押すとその時刻の足先を調べられます。計画は接触センサーによる実測値ではありません。BVH にこの注釈は保存されません。</p>
     </div>
   </section>
@@ -124,6 +163,8 @@
 <summary>使い方とファイルの扱い</summary>
 <ul>
 <li>素材のコマ番号は 1 から始まります。スライダーでコマを選び、「ここから」「ここまで」で両端を含む範囲を指定します。再生と保存はその範囲だけに適用されます。</li>
+<li>「つなぐ」は未編集の人型 10 動作から異なる 2 本を選ぶ機能です。順番は左から右です。「接続へ」で橙の目印の先頭へ移動します。固定案と自動案は同じカメラ・時刻で切り替わります。短い方の終端を越えたらその最終コマを表示します。同じ案なら固定ボタンは無効です。手元の BVH や編集中の範囲を接続する機能はありません。</li>
+<li>四隅のボタンでプレビューを拡大。「2案比較」では編集前の接続部分と前後 0.5 秒を同時再生します。速度差を押すと変化が最大のコマへ移動し、該当する関節が橙色になります。閉じると選択中の案でそのコマを確認できます。</li>
 <li>ドラッグで角度変更。キーボードはスペースで再生・停止、左右キーでコマ送り。追従はルートの水平移動にカメラを合わせます。グラフ横の小さな姿勢は常に追従し、選んだ関節に橙の点を付けます。カメラと追従はプレビューだけに反映されます。</li>
 <li>速さは BVH のコマ間隔を変更します。秒数は先頭から最終コマまでです。逆再生でもタイムラインの番号は素材の順です。力学的な妥当性や接地は補正しません。Blender での読み込み時は出力の fps に合わせてください。</li>
 <li>この画面を開いている間は素材ごとに編集を保持します。画面移動・再読み込みで消えます。同梱素材は「編集リンク」で範囲や視点を共有できます。手元の BVH は直近の 1 本だけを端末内で扱い、送信・自動保存しません。別のファイルを開く前に保存し、公開前に素材の利用条件を確認してください。</li>
@@ -132,6 +173,12 @@
 </details>
 <p class="note">同梱の 14 本は Motion Forge で生成した自作素材です。四脚・六脚は運動学を試す簡略機構です。比較映像の実測データは含みません。<a href="https://github.com/Josh-Temple/motion-forge/blob/phase01/motion-research/assets/README.md">収録仕様と利用条件</a></p>
 </main>
+<dialog id="scope" aria-labelledby="scope-title">
+  <div class="bar">
+    <h2 id="scope-title"></h2>
+    <button class="plain" id="shrink" autofocus>閉じる</button>
+  </div>
+</dialog>
 <dialog id="share-dialog" aria-labelledby="share-title">
   <form method="dialog">
     <div class="bar"><h2 id="share-title">編集リンク</h2><button aria-label="閉じる">閉じる</button></div>
@@ -148,6 +195,7 @@
 <script src="share.js"></script>
 <script src="bvh.js"></script>
 <script src="support.js"></script>
+<script src="stitch.js"></script>
 <script src="studio.js"></script>
 </body>
 </html>

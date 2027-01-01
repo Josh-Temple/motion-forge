@@ -10,6 +10,7 @@ button[aria-pressed=true],.primary{background:var(--accent);color:white}
 .primary{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;min-height:44px;gap:8px;font-weight:650;border-radius:8px;padding:0 15px}
 :focus-visible{outline:3px solid #c47023;outline-offset:2px}
 [hidden]{display:none!important}
+.sr-only{position:absolute;overflow:hidden;clip-path:inset(50%);width:1px;height:1px;white-space:nowrap}
 .top{background:#142d2b;color:#fff}
 .top>div{width:min(1340px,94%);height:66px;display:flex;gap:14px;align-items:center;margin:auto}
 .logo{display:block;fill:none;color:#86efd0;width:34px;height:34px;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
@@ -28,14 +29,14 @@ button[aria-pressed=true],.primary{background:var(--accent);color:white}
 @media(max-width:700px){
  .top>div{height:54px;gap:4px;width:calc(100% - 26px)}
  .top .tag{display:none}.brand{font-size:18px;gap:6px}.logo{width:27px}
- .top nav{gap:1px}.top nav a{font-size:13px;padding-inline:8px}
+ .top nav{gap:1px}.top nav a{font-size:13px;padding-inline:7px}
  .top nav a[aria-current]::after{left:6px;right:6px}
 }
-@media(max-width:374px){
+@media(max-width:390px){
  .brand{font-size:16px;gap:4px}.logo{width:22px}
  .top nav a{font-size:12px;padding-inline:6px}
 }
-@media(max-width:340px){.top .logo{display:none}}
+@media(max-width:350px){.top .logo{display:none}.top nav a{padding-inline:5px}}
 @media(max-height:500px) and (orientation:landscape){.top>div{height:44px}.top .logo{width:24px}.brand{font-size:18px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 #share-dialog{border:1px solid var(--line);border-radius:14px;color:var(--ink);width:min(435px,94%);padding:19px 22px 23px}
@@ -43,5 +44,5 @@ button[aria-pressed=true],.primary{background:var(--accent);color:white}
 #share-dialog h2{font-size:19px;margin:0}
 #share-dialog p{font-size:13px}
 #address{color:var(--ink);font-size:16px;width:100%;border-radius:7px;padding:8px;cursor:text;border:1px solid var(--line)}
-#copied{min-height:1.5em;color:var(--accent)}
+#copied{min-height:1.5em;color:var(--accent);background:white}
 #share-dialog button{font-size:14px}

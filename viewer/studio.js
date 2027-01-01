@@ -18,6 +18,8 @@ const back = document.querySelector('.top a[href*="index.html"]');
 const comparison = back.getAttribute("href");
 const sessions = new Map();
 let clip, id, edits, points, graph, camera, inset, frame, yaw = 45, topView = false;
+let pair = null, otherPoints = [];
+let duo = null, home = null;
 let player = null, loader = null, undo = [], redo = [];
 let local = null;
 
@@ -40,7 +42,8 @@ function scaled(canvas) {
 function projection(follow) {
   const rad = yaw * Math.PI/180, c = Math.cos(rad), s = Math.sin(rad);
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-  for (const row of points) {
+  const tracks = duo ? duo.shots.map(rows=>rows.slice(duo.first,duo.last+1)) : [points,otherPoints];
+  for (const rows of tracks) for (const row of rows) {
     const cx = follow ? row[0] : 0, cz = follow ? row[2] : 0;
     for (let j = 0; j < row.length; j += 3) {
       const x = row[j]-cx, z = row[j+2]-cz;
@@ -56,9 +59,8 @@ function fitCamera() {
   camera = el("follow").checked ? inset : projection(false);
 }
 
-function render(canvas, projection, marker = -1) {
+function render(canvas, projection, marker = -1, row = points[frame]) {
   const {ctx,w,h} = scaled(canvas);
-  const row = points[frame];
   const {x,y,width,height,c,s,follow} = projection;
   const radius = canvas === mini ? 1.7 : clamp(h/107,2.5,4.5);
   const scale = Math.min((w-14)/Math.max(width,1e-8), (h-14)/Math.max(height,1e-8)) *
@@ -97,6 +99,14 @@ function drawInset() {
   render(mini, inset, Number(el("joint").value));
 }
 function drawPose() {
+  if (duo) {
+    for (const [i,key] of ["fixed","auto"].entries()) {
+      const peak = pair.variants[i].at===frame;
+      el("peak-"+key).setAttribute("aria-current",String(peak));
+      render(i===0 ? pose : el("peer"),camera,peak ? duo.markers[i] : -1,duo.shots[i][frame]);
+    }
+    return;
+  }
   render(pose, camera);
   drawInset();
 }
@@ -141,7 +151,7 @@ function drawChart() {
 // from the procedural scores and checked against the exact distributed assets.
 let bands = [], boundaries = [];
 function loadBands() {
-  const sheet = id && planned[id];
+  const sheet = pair?.data || (id && planned[id]);
   const n = clip.rows.length;
   bands = []; boundaries = [];
   el("bands").replaceChildren();
@@ -206,10 +216,11 @@ el("later").onclick = () => seek(boundaries.find(i=>i>frame));
 
 
 function display(n) {
-  frame = clamp(n,0,clip.rows.length-1);
+  frame = clamp(n,duo?.first ?? 0,duo?.last ?? clip.rows.length-1);
   el("seek").value = frame+1;
-  el("position").textContent = (frame+1)+" / "+clip.rows.length;
+  el("position").textContent = (frame+1)+(duo ? " コマ目" : " / "+clip.rows.length);
   el("seek").setAttribute("aria-valuetext", (frame+1)+" コマ目");
+  if (duo) { drawPose(); return; }
   if (id) updateLink();
   el("in").disabled = frame > edits.last || frame === edits.first;
   el("out").disabled = frame < edits.first || frame === edits.last;
@@ -236,7 +247,7 @@ function pause() {
 }
 function play() {
   if (player !== null) { pause(); return; }
-  const {first,last,reverse,speed} = edits;
+  const {first,last,reverse,speed} = duo || edits;
   const start = reverse ? last : first, end = reverse ? first : last;
   if (frame === end || frame < first || frame > last) display(start);
   if (start === end) return;
@@ -262,7 +273,9 @@ function refresh(next, rebuild = false) {
   const n = clip.rows.length;
   const changedRig = rebuild || mirror !== edits.mirror;
   if (changedRig) {
-    points = clip.rows.map(row => BVH.fk(clip.joints, mirror ? BVH.reflect(clip,row) : row));
+    const evaluate = item => item.rows.map(row => BVH.fk(item.joints,mirror ? BVH.reflect(item,row) : row));
+    points = evaluate(clip);
+    otherPoints = pair?.other ? evaluate(pair.other) : [];
     fitCamera();
   }
   edits = next;
@@ -302,7 +315,7 @@ function error(message, retry = false) {
 
 const labels = {Hips:"腰",Spine:"背骨",Chest:"胸",Neck:"首",Head:"頭",
   UpLeg:"股関節",Leg:"膝",Foot:"足首",ToeBase:"足先",Heel:"かかと",
-  Arm:"肩",ForeArm:"肘",Hand:"手首"};
+  Arm:"肩",ForeArm:"肘",Hand:"手首",ToeBase__end:"足指先",Hand__end:"指先",Head__end:"頭頂"};
 function jointLabel(name) {
   const side = name.startsWith("Left") ? "左" : name.startsWith("Right") ? "右" : "";
   const key = name.replace(/^(Left|Right)/,"");
@@ -320,8 +333,11 @@ function snapshot() {
   return {edits,undo,redo,frame,angle:topView ? "top" : yaw,follow:el("follow").checked,
     joint:Number(el("joint").value),metric:el("metric").value};
 }
+function sessionKey() {
+  return pair ? [id,pair.second,pair.method].join("-") : id;
+}
 function settings(config, n, defaultJoint) {
-  const saved = sessions.get(id);
+  const saved = sessions.get(sessionKey());
   if (!config && saved && saved.edits.last < n && saved.joint < clip.joints.length) return saved;
   const params = config || new URLSearchParams();
   const read = (key, min, max, fallback) => {
@@ -336,11 +352,11 @@ function settings(config, n, defaultJoint) {
   const view = viewNames.indexOf(params.get("view"));
   const manyLegs = id === "quadruped" || id === "tripod";
   const fallback = manyLegs ? "top" : 45;
-  const follow = id === "turn_run" || id === "sequence" || manyLegs;
+  const follow = !!pair || id === "turn_run" || id === "sequence" || manyLegs;
   return {
     edits:{first:first-1,last:last-1,speed:speed % 5 ? 1 : speed/100,
       mirror:!!clip.reflection && params.get("mirror")==="1",reverse:params.get("reverse")==="1"},
-    frame:Math.min(n,read("frame",1,Number.MAX_SAFE_INTEGER,first))-1,
+    frame:Math.min(n,read("frame",1,Number.MAX_SAFE_INTEGER,pair ? pair.start+1 : first))-1,
     angle:view < 0 ? read("yaw",-180,180,fallback) : views[view],
     follow:!!read("follow",0,1,Number(follow)),
     joint:read("joint",0,clip.joints.length-1,defaultJoint),
@@ -348,40 +364,41 @@ function settings(config, n, defaultJoint) {
     undo:[],redo:[]
   };
 }
-async function load(item, file = null, config = null) {
+async function load(item, file = null, config = null, sequence = null) {
+  if (home) closeScope();
   pause();
   loader?.abort();
   const request = loader = new AbortController();
   el("workspace").inert = true;
+  el("assembly").inert = true;
   el("status").hidden = false;
   el("error").hidden = true;
   try {
-    let text;
+    let decoded, assembled = null;
     if (file) {
       if (file.size > BVH.maxBytes) throw new Error("4 MiB 以下の BVH を選んでください。");
-      text = await file.text();
-    } else if (window.libraryBVH) {
-      text = window.libraryBVH[item.id];
+      decoded = BVH.decode(await file.text());
     } else {
       try {
-        const path = document.body.dataset.assets + item.id + ".bvh";
-        const response = await fetch(path, {signal:request.signal});
-        if (!response.ok) throw new Error();
-        text = await response.text();
+        if (sequence) {
+          assembled = await Stitch.assemble(item.id,sequence.second,sequence.method,request.signal);
+          decoded = assembled.clip;
+        } else decoded = await Stitch.original(item.id,request.signal);
       } catch {
         if (request.signal.aborted) return;
-        el("retry").onclick = () => load(item,null,config);
+        el("retry").onclick = () => load(item,null,config,sequence);
         error(location.protocol === "file:" ?
-          "ファイルから開いた場合は「BVHを開く」で assets 内の BVH を選んでください。" :
+          "手元の BVH は「BVHを開く」で選択できます。つなぐ機能は単体 HTML 版か公開版を使ってください。" :
           "素材を読み込めません。接続を確認して再試行してください。",location.protocol !== "file:");
         return;
       }
     }
     if (request.signal.aborted) return;
-    const decoded = BVH.decode(text);
-    if (clip) sessions.set(id,snapshot());
+    const previous = clip && snapshot();
+    if (clip) sessions.set(sessionKey(),previous);
     if (file && file !== local) sessions.delete("");
     clip = decoded;
+    pair = assembled;
     id = item?.id || "";
     if (file) local = file;
     const menu = el("motion");
@@ -395,16 +412,23 @@ async function load(item, file = null, config = null) {
     }
     const defaultJoint = Math.max(0,clip.joints.findIndex(j => j.name === "LeftToeBase" || j.name === "Left0Hinge__end"));
     const state = settings(config,n,defaultJoint);
+    if (sequence?.sameTime && previous) {
+      state.frame = Math.min(n-1,previous.frame);
+      state.angle = previous.angle;
+      state.follow = previous.follow;
+      state.joint = previous.joint;
+      state.metric = previous.metric;
+    }
     ({undo,redo,frame} = state);
     joint.value = state.joint;
     el("metric").value = state.metric;
     el("mirror").disabled = !clip.reflection;
     el("unsupported").hidden = !!clip.reflection;
     el("seek").max = el("last").max = n;
-    el("source").textContent = (id ? "自作素材" : file.name) + "　" +
+    el("source").textContent = (pair ? "自作 2 動作" : id ? "自作素材" : file.name) + "　" +
       clip.joints.length+" 点（末端込み） / "+precision(1/clip.dt)+" fps";
     el("compare").hidden = el("share").hidden = !id;
-    el("compare").textContent = ["tripod","quadruped"].includes(id) ?
+    el("compare").textContent = pair ? "最初の動作を比較" : ["tripod","quadruped"].includes(id) ?
       "六脚の比較を見る" : "この素材の比較を見る";
     el("to-chart").textContent = id ? "関節・接地 ↓" : "関節の動き ↓";
     el("address").value = "";
@@ -415,6 +439,7 @@ async function load(item, file = null, config = null) {
     el("workspace").hidden = false;
     el("status").hidden = true;
     el("follow").checked = state.follow;
+    showPair();
     refresh(state.edits, true);
     angle(state.angle);
   } catch (e) {
@@ -422,7 +447,9 @@ async function load(item, file = null, config = null) {
   } finally {
     if (!request.signal.aborted) {
       el("workspace").inert = false;
+      el("assembly").inert = false;
       el("motion").value = id ?? item?.id ?? library[0].id;
+      if (pair) selectPair();
     }
   }
 }
@@ -442,6 +469,10 @@ function share() {
   pause();
   const state = snapshot();
   const query = new URLSearchParams({motion:id, frame:frame+1});
+  if (pair) {
+    query.set("next",pair.second);
+    query.set("method",pair.method);
+  }
   if (views.includes(state.angle)) query.set("view",viewNames[views.indexOf(state.angle)]);
   else query.set("yaw",yaw);
   if (edits.first > 0) query.set("first",edits.first+1);
@@ -454,21 +485,207 @@ function share() {
   query.set("metric",state.metric);
   const online = /^https?:$/.test(location.protocol) && !window.libraryBVH;
   const base = online ? location.origin+location.pathname : "https://josh-temple.github.io/motion-forge/studio.html";
-  const caption = el("motion").selectedOptions[0].text+"　"+(frame+1)+" コマ目";
+  const suffix = pair ? " → "+studies.find(x=>x.id===pair.second).name : "";
+  const caption = el("motion").selectedOptions[0].text+suffix+"　"+(frame+1)+" コマ目";
   showLink(base+"#"+query,caption,(online ? "" : "共有先はオンライン版です。")+
     "範囲・速さ・反転・視点・選択中の関節を再現します。");
 }
+function download(content, name, type) {
+  const url = URL.createObjectURL(new Blob([content],{type}));
+  const a = document.createElement("a");
+  a.download = name;
+  a.href = url;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
 function save() {
   try {
-    const content = BVH.encode(clip, edits);
-    const url = URL.createObjectURL(new Blob([content],{type:"text/plain;charset=utf-8"}));
-    const a = document.createElement("a");
-    a.download = (id || "local")+"-"+(edits.first+1)+"-"+(edits.last+1)+"-edit.bvh";
-    a.href = url;
-    document.body.append(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    download(BVH.encode(clip,edits),
+      (sessionKey() || "local")+"-"+(edits.first+1)+"-"+(edits.last+1)+"-edit.bvh",
+      "text/plain;charset=utf-8");
   } catch (e) { error(e.message); }
 }
+
+function selectPair() {
+  el("left-motion").value = pair.first;
+  el("right-motion").value = pair.second;
+  el("left-motion").title = studies.find(x=>x.id===pair.first).name;
+  el("right-motion").title = studies.find(x=>x.id===pair.second).name;
+  for (const o of el("left-motion").options) o.disabled = o.value === pair.second;
+  for (const o of el("right-motion").options) o.disabled = o.value === pair.first;
+}
+function cautions(data) {
+  const warnings = [];
+  if (data.warnings.some(w=>w.startsWith("source_limit."))) warnings.push("接続で急変あり");
+  if (data.warnings.includes("support_float")) warnings.push("足先の浮きあり");
+  if (data.warnings.includes("no_prop_constraint_across_actions")) warnings.push("持ち物の保持は未設定");
+  return warnings.length ? warnings.join(" ・ ") : "接続部の計測で警告なし";
+}
+function markRange(start, stop, first, last) {
+  const marks = el("join-area");
+  marks.style.left = 100*(start-first)/(last-first)+"%";
+  marks.style.width = 100*(stop-start-1)/(last-first)+"%";
+}
+function showPair() {
+  document.body.toggleAttribute("data-paired",!!pair);
+  el("single-sources").hidden = !!pair;
+  el(pair ? "combine" : "individual").setAttribute("aria-current","page");
+  el(pair ? "individual" : "combine").removeAttribute("aria-current");
+  const startId = studies.some(x=>x.id===id) ? id : "walk_stop";
+  const nextId = pair?.second || (startId==="run_brake" ? "walk_stop" : "run_brake");
+  el("combine").setAttribute("href","#motion="+startId+"&next="+nextId);
+  el("individual").setAttribute("href",id ? "#motion="+id : "#single-sources");
+  el("studio-title").textContent = pair ? "動作をつなぐ" : "モーション編集";
+  for (const key of ["pair-sources","assembly","join-area","to-join"]) el(key).hidden = !pair;
+  if (!pair) return;
+  selectPair();
+  const {variants,data,other,method,start,stop,trials} = pair;
+  const best = variants.at(-1), base = variants[0];
+  markRange(start,stop,0,clip.rows.length-1);
+  el("auto-join").setAttribute("aria-pressed",String(method==="auto"));
+  el("auto-join").textContent = "自動 "+(best.overlap/60).toFixed(2)+" 秒";
+  el("fixed-join").setAttribute("aria-pressed",String(method==="fixed"));
+  el("fixed-join").disabled = !other;
+  el("fixed-join").textContent = other ? "固定 0.30 秒" : "固定と同じ";
+  el("duet").hidden = !other;
+  el("difference").textContent = other ?
+    "速度差 "+base.peak.toFixed(2)+" → "+best.peak.toFixed(2)+" m/s" :
+    "速度差 "+base.peak.toFixed(2)+" m/s";
+  el("caution").textContent = cautions(data);
+  el("caution").classList.toggle("clear",!data.warnings.length);
+  el("spacer").textContent = cautions(data===base ? best : base);
+  el("warnings").hidden = variants.every(v=>!v.warnings.length);
+  const blend = data.travel==="position" ? "位置補間" : "水平速度の補間";
+  const note = other ? "上の数値は固定案から自動案への変化です。" :
+    "自動選択では初期案を維持しました。";
+  el("join-stats").textContent = note+" "+trials+" 候補を検査。表示中は "+
+    (start+1)+"〜"+stop+" コマで"+blend+(data.heel ? "と足首の調整" : "")+
+    "。最大速度差 "+data.peak.toFixed(2)+" m/s（"+(data.at+1)+" コマ目・"+
+    jointLabel(data.joint)+"）、最大回転差 "+data.angle.toFixed(2)+"°。"+
+    (data.floating>0.1 ? "支持中の浮き "+data.floating.toFixed(3)+" mm。" : "");
+}
+function choosePair(first, second, method="auto", sameTime=false) {
+  const item = studies.find(x=>x.id===first);
+  if (!item || !studies.some(x=>x.id===second) || first===second) return;
+  load(item,null,null,{second,method,sameTime});
+}
+for (const name of ["left-motion","right-motion"]) {
+  for (const item of studies) el(name).add(new Option(item.name,item.id));
+  el(name).onchange = () => {
+    choosePair(el("left-motion").value,el("right-motion").value);
+    el(name).blur();
+  };
+}
+const narrowNames = matchMedia("(max-width:445px), (min-width:786px) and (max-width:830px)");
+function namePairs() {
+  const short = {run_brake:"走る・減速",jump_land:"跳ぶ・着地",notice_turn:"振り向く",
+    sit_rise:"座る・立つ",pickup:"物を拾う",sidestep:"横移動・転換",stumble:"つまずき"};
+  for (const menu of [el("left-motion"),el("right-motion")]) {
+    for (const [i,item] of studies.entries()) {
+      menu.options[i].text = (narrowNames.matches && short[item.id]) || item.name;
+    }
+  }
+}
+narrowNames.addEventListener("change",namePairs);
+namePairs();
+el("combine").onclick = e => {
+  if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  if (pair) { el("left-motion").focus(); return; }
+  const query = new URLSearchParams(el("combine").hash.slice(1));
+  choosePair(query.get("motion"),query.get("next"));
+};
+el("individual").onclick = e => {
+  if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  if (pair) el("unpair").click();
+  else el("motion").focus();
+};
+el("unpair").onclick = () => load(studies.find(x=>x.id===id));
+el("swap").onclick = () => choosePair(pair.second,pair.first);
+el("auto-join").onclick = () => {
+  if (pair.method!=="auto") choosePair(id,pair.second,"auto",true);
+};
+el("fixed-join").onclick = () => {
+  if (pair.method!=="fixed") choosePair(id,pair.second,"fixed",true);
+};
+el("to-join").onclick = () => seek(pair.start);
+el("join-peak").onclick = () => {
+  let name = pair.data.joint;
+  if (edits.mirror) name = name.replace(/^(Left|Right)/,s => s==="Left" ? "Right" : "Left");
+  el("joint").value = clip.joints.findIndex(j=>j.name===name);
+  measure();
+  seek(pair.data.at);
+  focusSection("plot");
+};
+el("save-plan").onclick = () => {
+  download(JSON.stringify(Stitch.recipe(pair),null,2)+"\n",sessionKey()+".plan.json","application/json");
+};
+
+// Reuse the stage and its one playback clock. Leave a placeholder to keep the
+// surrounding document in place while a native dialog owns focus and input.
+function openScope(compare) {
+  if (home || !clip || (compare && !pair?.other)) return;
+  pause();
+  const dialog = el("scope"), stage = el("stage");
+  const slot = document.createElement("div");
+  slot.style.height = stage.getBoundingClientRect().height+"px";
+  slot.style.width = "100%";
+  home = {slot,trigger:compare ? "duet" : "expand",repeat:el("repeat").checked};
+  stage.replaceWith(slot);
+  dialog.append(stage);
+  dialog.toggleAttribute("data-dual",compare);
+  const title = el("motion").selectedOptions[0].text;
+  el("scope-title").textContent = compare ? "接続の比較 ・ 編集前 1×" :
+    title+(pair ? " → "+el("right-motion").title : "");
+  if (compare) {
+    duo = Stitch.preview(pair);
+    el("peak-fixed").hidden = el("second-screen").hidden = false;
+    for (const [i,key] of ["fixed","auto"].entries()) {
+      const v = pair.variants[i], name = i===0 ? "固定" : "自動";
+      const label = name+"　"+v.peak.toFixed(2)+" m/s";
+      const button = el("peak-"+key);
+      const value = document.createElement("strong"), joint = document.createElement("span");
+      value.textContent = label;
+      joint.textContent = jointLabel(v.joint)+" ›";
+      button.replaceChildren(value,joint);
+      button.setAttribute("aria-label",label+"　最大速度差の "+(v.at+1)+" コマ目・"+jointLabel(v.joint)+"へ移動");
+      button.onclick = () => seek(v.at);
+    }
+    el("duet-hint").hidden = false;
+    el("repeat").checked = true;
+    el("seek").min = duo.first+1;
+    el("seek").max = duo.last+1;
+    markRange(duo.start,pair.stop,duo.first,duo.last);
+    fitCamera();
+  }
+  dialog.showModal();
+  stage.focus({preventScroll:true});
+  display(duo ? duo.first : frame);
+}
+function closeScope() {
+  if (!home) return;
+  pause();
+  const {slot,trigger,repeat} = home;
+  el("scope").close();
+  slot.replaceWith(el("stage"));
+  home = null;
+  if (duo) {
+    duo = null;
+    el("repeat").checked = repeat;
+    el("peak-fixed").hidden = el("second-screen").hidden = el("duet-hint").hidden = true;
+    el("seek").min = 1;
+    el("seek").max = clip.rows.length;
+    markRange(pair.start,pair.stop,0,clip.rows.length-1);
+    fitCamera();
+  }
+  display(frame);
+  el(trigger).focus({preventScroll:true});
+}
+el("expand").onclick = () => openScope(false);
+el("duet").onclick = () => openScope(true);
+el("shrink").onclick = closeScope;
+el("scope").oncancel = e => { e.preventDefault(); closeScope(); };
 
 function drag(canvas, start, move) {
   let pointer;
@@ -482,11 +699,13 @@ function drag(canvas, start, move) {
   canvas.onlostpointercapture = () => { pointer = null; };
 }
 
-let origin;
-drag(pose,e => { origin = {x:e.clientX,yaw:topView ? 90 : yaw}; },e => {
-  const change = Math.round((e.clientX-origin.x)*360/pose.clientWidth);
-  angle(((origin.yaw+change+540)%360+360)%360-180);
-});
+for (const canvas of [pose,el("peer")]) {
+  let origin;
+  drag(canvas,e => { origin = {x:e.clientX,yaw:topView ? 90 : yaw}; },e => {
+    const change = Math.round((e.clientX-origin.x)*360/canvas.clientWidth);
+    angle(((origin.yaw+change+540)%360+360)%360-180);
+  });
+}
 function pick(e) {
   const rect = chart.getBoundingClientRect();
   seek(Math.round((e.clientX-rect.left-5)/(rect.width-10)*(points.length-1)));
@@ -544,7 +763,7 @@ el("motion").onchange = e => {
 document.addEventListener("visibilitychange",() => { if (document.hidden) pause(); });
 document.addEventListener("keydown", e => {
   if (!clip || el("workspace").inert || e.altKey || e.ctrlKey || e.metaKey ||
-      e.target.closest("select,input,summary,a,dialog,[contenteditable]")) return;
+      e.target.closest("select,input,summary,a,#share-dialog,[contenteditable]")) return;
   if (e.key === "ArrowLeft") seek(frame-1);
   else if (e.key === "ArrowRight") seek(frame+1);
   else if (e.code === "Space" && !e.target.closest("button")) play();
@@ -559,7 +778,10 @@ function openLink() {
   if (!item && clip) return;
   const initialItem = item || library[0];
   el("motion").value = initialItem.id;
-  load(initialItem,null,item ? config : null);
+  const second = studies.find(x => x.id === config.get("next"));
+  const sequence = second && second!==item && studies.includes(item)
+    ? {second:second.id,method:config.get("method")} : null;
+  load(initialItem,null,item ? config : null,sequence);
 }
 window.addEventListener("hashchange", openLink);
 openLink();

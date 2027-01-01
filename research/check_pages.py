@@ -1,6 +1,7 @@
 """Run public-path checks against the exact local tree to be uploaded to Pages."""
 
 import argparse
+import json
 import shutil
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -8,6 +9,7 @@ from tempfile import TemporaryDirectory
 from playwright.sync_api import sync_playwright
 
 from .check_flow import check
+from .check_pairs import both, download, joined
 from .check_viewer import ready, serve
 from .handoff import verify_archive
 from .pages import BLEND, BUNDLE, REEL, inspect
@@ -66,6 +68,27 @@ def downloads(page, root, url, tmp):
             "section=>el(section).open && el(section).querySelector('video').readyState>=1",
             arg=section,
         )
+    assert not any("/pairs/" in address for address in requests)
+    page.click("#stitch")
+    joined(page, "walk_stop", "run_brake")
+    version = page.get_attribute("body", "data-revision")[:12]
+    assert [r for r in requests if "/pairs/" in r] == [url + "pairs/walk_stop.json?v=" + version]
+    page.tap("#duet")
+    both(page)
+    page.tap("#peak-auto")
+    page.tap("#shrink")
+    page.tap("#fixed-join")
+    joined(page, "walk_stop", "run_brake", "fixed")
+    page.tap("#join-analysis summary")
+    plan = json.loads(download(page, "#save-plan", tmp).read_text("utf-8"))
+    assert plan["overlap_s"] == 0.3 and plan["steps"] == [
+        {"action": "walk_stop"},
+        {"action": "run_brake"},
+    ]
+    page.click("#compare")
+    ready(page)
+    page.check("#mask")
+    assert not page.is_visible("#stitch") and page.get_attribute("#stitch", "href") == "studio.html"
     assert not [r for r in requests if r.startswith("http") and not r.startswith(url)]
     assert not errors, errors
 
@@ -91,7 +114,7 @@ def main():
             page.set_default_timeout(10000)
             downloads(page, root, url, tmp)
             browser.close()
-            print("Pages path, downloads, review, both sequences and multiped links OK")
+            print("Pages path, downloads, review, sequences, joins and multiped links OK")
 
 
 if __name__ == "__main__":

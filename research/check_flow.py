@@ -51,6 +51,7 @@ def sharing(page, url, tmp):
         0.5,
     ]
     assert page.input_value("#seek") == "16"
+    assert "motion=run_brake&next=walk_stop" in page.get_attribute("#stitch", "href")
     assert [s for s in requested if s.endswith(".mp4")] == [url + "media/run_brake.mp4"]
     assert not any(s.endswith((".bvh", ".blend")) for s in requested)
     pair_pixels(page)

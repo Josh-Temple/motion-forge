@@ -32,7 +32,7 @@ button:disabled{opacity:.45;cursor:default}
 #angle button{padding:6px 15px}
 .panels{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
 figure{position:relative;margin:0;border-radius:10px;border:1px solid var(--line);background:var(--paper);overflow:hidden}
-figcaption{position:absolute;top:9px;left:12px;font:600 15px ui-monospace,monospace;color:var(--accent)}
+figcaption{position:absolute;top:9px;left:12px;font:600 15px ui-monospace,monospace;color:var(--accent);background:var(--paper);padding:1px 3px}
 canvas{width:100%;height:auto;display:block}
 video{position:absolute;top:0;left:0;opacity:0;pointer-events:none;width:2px;height:2px}
 #track{position:relative;height:4px;border-radius:4px;background:var(--line);flex:1;overflow:hidden}
@@ -91,10 +91,11 @@ legend{padding:0 0 7px}
 <header class="top"><div>
 <span class="brand" lang="en"><svg class="logo" viewBox="0 0 36 36" aria-hidden="true"><path d="M4 25 11 10l7 16 7-16 7 15"/><g fill="#142d2b"><circle cx="11" cy="10" r="3"/><circle cx="25" cy="10" r="3"/><circle cx="18" cy="26" r="3"/></g></svg>Motion Forge</span>
 <span class="tag">PHASE 01</span>
-<nav aria-label="メニュー"><a href="index.html">比較</a><a href="studio.html">編集</a><a aria-current="page" href="review.html">視認テスト</a></nav>
+<nav aria-label="メニュー"><a href="index.html">比較</a><a href="studio.html">編集</a><a href="studio.html#motion=walk_stop&amp;next=run_brake">つなぐ</a><a aria-current="page" href="review.html">視認テスト</a></nav>
 <span id="step" aria-live="polite" hidden>視認テスト</span>
-</div></header>
+</div>
 <progress id="progress" max="12" value="0" aria-label="記入済み" hidden></progress>
+</header>
 <main>
 <p id="private" class="note" role="status" hidden></p>
 <section id="intro" class="page">
@@ -119,6 +120,7 @@ legend{padding:0 0 7px}
 </div>
 </section>
 <section id="trial" hidden>
+<h1 class="sr-only">2 つの動きを見比べて回答</h1>
 <div class="row"><div id="angle" role="group" aria-label="視点">
 <button>正面</button><button>側面</button><button>斜め</button>
 </div><button id="end">中止する</button></div>
@@ -146,7 +148,7 @@ legend{padding:0 0 7px}
 </section>
 <section id="finish" class="page" hidden>
 <div class="kicker">視認テスト　/　完了</div>
-<h2>12 組の回答を記録しました</h2>
+<h1>12 組の回答を記録しました</h1>
 <p class="note">保存する JSON には、自由記述、選択、確信度、再生視点と各組の対応が入ります。外部には送信されません。</p>
 <div class="row">
 <a download="motion-forge-review.json" id="export" class="primary">回答を保存</a>

@@ -13,7 +13,7 @@
 <header class="top"><div>
 <span class="brand" lang="en"><svg class="logo" viewBox="0 0 36 36" aria-hidden="true"><path d="M4 25 11 10l7 16 7-16 7 15"/><g fill="#142d2b"><circle cx="11" cy="10" r="3"/><circle cx="25" cy="10" r="3"/><circle cx="18" cy="26" r="3"/></g></svg>Motion Forge</span>
 <span class="tag">PHASE 01</span>
-<nav aria-label="メニュー"><a aria-current="page" href="index.html">比較</a><a href="studio.html">編集</a><a href="review.html">視認テスト</a></nav>
+<nav aria-label="メニュー"><a aria-current="page" href="index.html">比較</a><a href="studio.html">編集</a><a id="stitch" href="studio.html#motion=walk_stop&amp;next=run_brake">つなぐ</a><a href="review.html">視認テスト</a></nav>
 </div></header>
 <noscript>動作の切り替えには JavaScript が必要です。<a href="media/walk_stop.mp4">歩行の比較 MP4 を開く</a></noscript>
 <main>
@@ -37,7 +37,7 @@
 <div class="well"><div class="frame" id="frame" title="タップで再生・一時停止">
 <video playsinline muted loop preload="auto" aria-label="動作のワイヤーフレーム比較"></video>
 <div id="divider"></div>
-<div id="duo" hidden>
+<div id="duo" role="group" aria-label="初期案と修正版の同時再生" hidden>
 <figure><figcaption>A</figcaption><canvas width="400" height="300" aria-label="A 初期案"></canvas></figure>
 <figure><figcaption>B</figcaption><canvas width="400" height="300" aria-label="B 修正版"></canvas></figure>
 </div>
@@ -118,7 +118,7 @@
 <div id="knee-controls" hidden>
 <button id="knee-play">再生</button>
 <input id="knee-seek" type="range" min="0" max="119" value="0" aria-label="脚部比較のコマ">
-<output id="knee-frame" for="knee-seek">001 / 120</output>
+<output id="knee-frame" for="knee-seek" aria-live="off">001 / 120</output>
 </div>
 <p>動作を選ぶと、膝の位置の差が最大のコマで止まります。</p>
 <div id="peaks" role="group" aria-label="膝の位置の差が最大のコマ">
