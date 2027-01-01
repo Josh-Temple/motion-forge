@@ -35,9 +35,10 @@ def point_support(
         or not len(y)
         or y.dtype.kind not in "iuf"
         or not np.isfinite(y).all()
-        or isinstance(fps, (bool, np.bool_))
-        or not np.isscalar(fps)
-        or not np.isfinite([fps, floor, clearance, vertical_speed, min_seconds]).all()
+        or any(
+            not np.isscalar(v) or np.asarray(v).dtype.kind not in "iuf" or not np.isfinite(v)
+            for v in (fps, floor, clearance, vertical_speed, min_seconds)
+        )
         or fps <= 0
         or min(clearance, vertical_speed, min_seconds) < 0
     ):

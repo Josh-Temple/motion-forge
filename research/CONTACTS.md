@@ -2,6 +2,8 @@
 
 [支持区間の API](../src/motion_forge/contacts.py) · [全 720 条件](../reports/contact_events.csv) · [比較動画のピーク時刻](../reports/peaks.csv) · [検証報告](../docs/REPORT.md)
 
+マーカーと床反力計での [歩行の照合](PLATES.md) は別実験。ここで扱う設計上の支持開始と、足のどこかに荷重がかかる時刻は異なる。
+
 ## まず区間を調べる
 
 ```sh

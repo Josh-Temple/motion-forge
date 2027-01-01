@@ -1,5 +1,8 @@
 """Synthetic timing checks. No experimental files or network are needed."""
 
+import csv
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -134,3 +137,46 @@ def test_read_cortex_marker_and_cop_units_time_origin_and_empty_extras():
         parse([*markers[:-1], markers[-1].replace("1\t0\t", "1\t.04\t")], force)
     with pytest.raises(ValueError, match="unordered"):
         parse(markers, force[:-1] + [force[-2]])
+
+
+def test_audit_and_pooled_counts_match_all_reported_windows():
+    def load(name):
+        with Path("reports", name + ".csv").open(encoding="utf-8", newline="") as f:
+            return list(csv.DictReader(f))
+
+    events, details, summary = map(load, ("plates", "plate_edges", "plate_summary"))
+    assert (len(events), len(details), len(summary)) == (7 * 9, 4 * 9 * 7, 2 * 9 * 7)
+    fields = ("trial", "newtons", "shift_ms")
+    windows = {
+        tuple(r[k] for k in (*fields, "plate", "start")) for r in events if r["status"] == "ok"
+    }
+    assert {tuple(r[k] for k in (*fields, "plate", "start")) for r in details} == windows
+    assert len(windows) == 36
+    for group in summary:
+        rows = [r for r in details if all(r[k] == group[k] for k in (*fields, "method"))]
+        assert len(rows) == int(group["events"])
+        assert len({r["plate"] for r in rows}) == len(rows)
+        for k in ("both", "extra", "missed", "neither"):
+            assert int(group[k]) == sum(int(r[k]) for r in rows)
+        both = int(group["both"])
+        assert float(group["iou"]) == pytest.approx(
+            both / (both + int(group["extra"]) + int(group["missed"]))
+        )
+        for edge in ("onset", "release"):
+            times = [abs(float(r[edge + "_ms"])) for r in rows if r[edge + "_ms"]]
+            assert len(times) + int(group[edge + "_missing"]) == len(rows)
+            if times:
+                assert float(group[edge + "_mae_ms"]) == pytest.approx(np.mean(times), abs=1.1e-8)
+            else:
+                assert not group[edge + "_mae_ms"]
+
+
+def test_point_estimates_validate_scalar_parameters():
+    for params in (
+        {"fps": "60"},
+        {"fps": True},
+        {"fps": 30, "floor": [0]},
+        {"fps": 60, "min_seconds": False},
+    ):
+        with pytest.raises(ValueError):
+            point_support([0.0, 0.0, 1.0], **params)

@@ -42,6 +42,8 @@ python -m research.check_blender
 
 [支持区間とピークの診断](CONTACTS.md) に接地指定と同じ時間軸での照合、検出器・床高・標本化を変えた 720 条件、ビューアへのピーク時刻の反映手順を記載。
 
+[BMC 歩行 2 試行の比較](PLATES.md) は別途 `python -m research.plates --fetch --out .local/plates`。原本は .local/bmc に置く。2 回目からは --fetch を省略できる。
+
 [遊脚の急変に対する補正](SWING.md) に二階差分、二節の脚を解き直す方法、候補ごとの棄却基準を記載した。60 fps の脚部動画と拡大図は元の A/B 比較から独立して再生成できる。
 
 Blender で補正前後の 6 組を比べる場合は [17 アクション版の再生成と再読](../docs/INTEGRATION.md#遊脚補正を含む-17-アクション版) を参照。
