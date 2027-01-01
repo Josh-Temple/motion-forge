@@ -14,6 +14,8 @@
 
 [自作 14 本を一括取得](https://josh-temple.github.io/motion-forge/downloads/motion-forge-assets.zip)（約 3 MB）。Blender や編集画面用の BVH、接地の計画を含む JSON、名前付きの足先を持つ GLB を収録。GLB はメッシュを持たない。用途に合った形式を [収録内容](assets/EXCHANGE.md) で選べる。
 
+**関節を動かして比較する**　[座って立ち上がるときの前傾](https://josh-temple.github.io/motion-forge/studio.html#motion=sit_rise&pose=1&frame=147&view=side&compare=1) と [胸から振り向く例](https://josh-temple.github.io/motion-forge/studio.html#motion=notice_turn&pose=1&frame=56&view=oblique&compare=1) は追加回転の前後で同じコマを開く。「閉じる」→「追加した回転を調整」で 1 件ずつ変更できる。「回転を追加」で局所軸・角度・開始・頂点・終了を選び、2 枚の姿勢を確認してから適用する。画面のコマは 1 始まりで、開始と終了では追加角が 0° に戻る。[動画と編集素材の ZIP](https://josh-temple.github.io/motion-forge/downloads/motion-forge-posture.zip)（約 1 MB）と [比較記録](research/POSTURE.md) も参照。
+
 **ブラウザで 2 本つなぐ**　[歩いて止まる → 走って減速](https://josh-temple.github.io/motion-forge/studio.html#motion=walk_stop&next=run_brake) を開き、「2案比較」で再生。固定 0.30 秒と自動 0.60 秒の案を同じカメラ・時刻で見比べる。各案の速度差を押すと変化が最大のコマに移動し、関節を橙の点で示す。閉じて採用する案を選び、必要な範囲や速さを変えて「BVHを保存」または「JSONを保存」を押す。単体でも四隅のボタンで拡大できる。
 
 対象は同梱の人型 10 動作から異なる 2 本、順番を含めて 90 組。固定案を維持した 29 組は比較ボタンを出さない。「制作計画を保存」で得る `.plan.json` は編集前の接続を [CLI で作り直すための手順](research/SEQUENCES.md#ブラウザ上での接続と比較)。手元のファイル同士の接続、[拾う → 運ぶ](https://josh-temple.github.io/motion-forge/studio.html#motion=pickup&next=carry) で手を荷物に固定する処理はブラウザには含まれない。

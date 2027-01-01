@@ -9,7 +9,7 @@ const library = [...studies,
 ];
 const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
 const precision = n => Number(n.toFixed(3)).toString();
-const defaults = n => ({first:0, last:n-1, speed:1, mirror:false, reverse:false});
+const defaults = n => ({first:0, last:n-1, speed:1, mirror:false, reverse:false,rotations:[]});
 const pose = el("pose"), chart = el("chart"), mini = el("mini");
 const colors = ["#182738", "#008377", "#485a78"];
 const views = [0,90,45,"top"];
@@ -39,20 +39,23 @@ function scaled(canvas) {
 
 // A single scale and centre for the full clip at a given angle. Tracking subtracts
 // root travel on XZ only, so height changes remain visible.
-function projection(follow) {
-  const rad = yaw * Math.PI/180, c = Math.cos(rad), s = Math.sin(rad);
+function projection(follow,customTracks,angle=topView ? "top" : yaw) {
+  const top=angle==="top";
+  const rad = top ? 0 : angle * Math.PI/180, c = Math.cos(rad), s = Math.sin(rad);
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-  const tracks = duo ? duo.shots.map(rows=>rows.slice(duo.first,duo.last+1)) : [points,otherPoints];
+  const tracks = customTracks ?? (duo ? duo.shots.map(rows=>rows.slice(duo.first,duo.last+1)) : [points,otherPoints]);
   for (const rows of tracks) for (const row of rows) {
     const cx = follow ? row[0] : 0, cz = follow ? row[2] : 0;
-    for (let j = 0; j < row.length; j += 3) {
-      const x = row[j]-cx, z = row[j+2]-cz;
-      const u = topView ? z : x*c+z*s, v = topView ? -x : -row[j+1];
+    function include(a,b,d) {
+      const x = a-cx, z = d-cz;
+      const u = top ? z : x*c+z*s, v = top ? -x : -b;
       x0 = Math.min(x0,u); x1 = Math.max(x1,u);
       y0 = Math.min(y0,v); y1 = Math.max(y1,v);
     }
+    for (let j = 0; j < row.length; j += 3) include(row[j],row[j+1],row[j+2]);
+    if (row.front) include(...row.front[1]);
   }
-  return {x:(x0+x1)/2, y:(y0+y1)/2, width:x1-x0, height:y1-y0, c, s, follow};
+  return {x:(x0+x1)/2, y:(y0+y1)/2, width:x1-x0, height:y1-y0, c, s, follow,top};
 }
 function fitCamera() {
   inset = projection(true);
@@ -61,22 +64,25 @@ function fitCamera() {
 
 function render(canvas, projection, marker = -1, row = points[frame]) {
   const {ctx,w,h} = scaled(canvas);
-  const {x,y,width,height,c,s,follow} = projection;
-  const radius = canvas === mini ? 1.7 : clamp(h/107,2.5,4.5);
+  const {x,y,width,height,c,s,follow,top} = projection;
+  const radius = canvas === mini || canvas.id.startsWith("turn-") ? 1.7 : clamp(h/107,2.5,4.5);
   const scale = Math.min((w-14)/Math.max(width,1e-8), (h-14)/Math.max(height,1e-8)) *
     (canvas === mini ? 1 : .91);
-  const dots = clip.joints.map((j,i) => {
-    const a = row[3*i] - (follow ? row[0] : 0);
-    const b = row[3*i+1];
-    const d = row[3*i+2] - (follow ? row[2] : 0);
+  function dot(a,b,d,color,parent) {
+    a-=follow ? row[0] : 0;
+    d-=follow ? row[2] : 0;
     return {
-      x:w/2 + scale*((topView ? d : a*c+d*s)-x),
-      y:h/2 + scale*((topView ? -a : -b)-y),
-      z:topView ? b : d*c-a*s,
-      color:colors[j.name.startsWith("Left") ? 1 : j.name.startsWith("Right") ? 2 : 0],
-      parent:j.parent
+      x:w/2 + scale*((top ? d : a*c+d*s)-x),
+      y:h/2 + scale*((top ? -a : -b)-y),
+      z:top ? b : d*c-a*s,color,parent
     };
-  });
+  }
+  const dots=clip.joints.map((j,i)=>dot(row[3*i],row[3*i+1],row[3*i+2],
+    colors[j.name.startsWith("Left") ? 1 : j.name.startsWith("Right") ? 2 : 0],j.parent));
+  if (row.front) {
+    const start=dots.length;
+    dots.push(dot(...row.front[0],colors[0],-1),dot(...row.front[1],colors[0],start));
+  }
   ctx.lineWidth = radius*1.12;
   ctx.lineCap = "round";
   for (const p of [...dots].sort((a,b) => a.z-b.z)) {
@@ -101,7 +107,7 @@ function drawInset() {
 function drawPose() {
   if (duo) {
     for (const [i,key] of ["fixed","auto"].entries()) {
-      const peak = pair.variants[i].at===frame;
+      const peak = duo.turns ? duo.at===frame : pair.variants[i].at===frame;
       el("peak-"+key).setAttribute("aria-current",String(peak));
       render(i===0 ? pose : el("peer"),camera,peak ? duo.markers[i] : -1,duo.shots[i][frame]);
     }
@@ -127,7 +133,12 @@ function measure() {
     values.forEach((v,i)=>{ values[i]=v*scale; });
   }
   const unit = (metric ? "m" : "素材単位") + (height ? "" : "/s");
-  const lo = Math.min(0,...values), hi = Math.max(0,...values);
+  // Avoid magnifying conversion noise into apparent movement of a planted foot.
+  let lo = Math.min(0,...values), hi = Math.max(0,...values);
+  if (metric && hi-lo<.001) {
+    lo=height ? -.001 : 0;
+    hi=.001;
+  }
   graph = {values, unit, lo, hi};
   el("measure").textContent = (height ? "Y 座標。床は推定していません。" :
     "XZ 平面の速度を全区間の前後のコマから差分で概算。速さの設定を反映します。") +
@@ -234,6 +245,7 @@ function display(n) {
   el("position").textContent = (frame+1)+(duo ? " コマ目" : " / "+clip.rows.length);
   el("seek").setAttribute("aria-valuetext", (frame+1)+" コマ目");
   if (duo) { drawPose(); return; }
+  if (el("turn-form").open) el("turn-here").textContent=(frame+1)+" コマ目を頂点に";
   if (id) updateLink();
   el("in").disabled = frame > edits.last || frame === edits.first;
   el("out").disabled = frame < edits.first || frame === edits.last;
@@ -286,9 +298,10 @@ function refresh(next, rebuild = false) {
   const {first,last,speed,mirror,reverse} = next;
   const n = clip.rows.length;
   const changedRig = rebuild || mirror !== edits.mirror;
-  if (changedRig) {
-    points = Forge.evaluate(clip,mirror);
-    otherPoints = pair?.other ? Forge.evaluate(pair.other,mirror) : [];
+  const changedTurns=rebuild || next.rotations!==edits.rotations;
+  if (changedRig || changedTurns) {
+    points = Forge.preview(clip,mirror,next.rotations,sheetForClip());
+    otherPoints = pair?.other ? Forge.preview(pair.other,mirror) : [];
     fitCamera();
   }
   edits = next;
@@ -303,7 +316,9 @@ function refresh(next, rebuild = false) {
   el("summary").textContent = (last-first+1)+" コマ　"+precision(speed/clip.dt)+" fps　"+
     ((last-first)*clip.dt/speed).toFixed(3)+" 秒";
   el("undo").disabled = !undo.length; el("redo").disabled = !redo.length;
-  el("reset").disabled = first === 0 && last === n-1 && speed === 1 && !mirror && !reverse;
+  el("reset").disabled = first === 0 && last === n-1 && speed === 1 && !mirror && !reverse && !next.rotations.length;
+  turnEditor.refresh(rebuild,!changedTurns);
+  setFormats();
   inspectEdits();
   measure();
   display(rebuild ? frame : clamp(frame, first,last));
@@ -368,10 +383,14 @@ function settings(config, n, defaultJoint) {
   const fallback = manyLegs ? "top" : 45;
   const follow = !!pair || id === "turn_run" || id === "sequence" || manyLegs;
   const floor=params.get("floor");
+  let rotations=[],turnError="";
+  try { rotations=Turns.read(clip,sheetForClip(),pair ? "" : id,params); }
+  catch (e) { turnError="リンクの回転は適用していません。"+e.message; }
   return {
-    edits:{first:first-1,last:last-1,speed:speed % 5 ? 1 : speed/100,
+    turnError,edits:{rotations,first:first-1,last:last-1,speed:speed % 5 ? 1 : speed/100,
       mirror:!!clip.reflection && params.get("mirror")==="1",reverse:params.get("reverse")==="1"},
-    frame:Math.min(n,read("frame",1,Number.MAX_SAFE_INTEGER,pair ? pair.start+1 : first))-1,
+    frame:Math.min(n,read("frame",1,Number.MAX_SAFE_INTEGER,
+      rotations.length ? rotations[0].peak+1 : pair ? pair.start+1 : first))-1,
     angle:view < 0 ? read("yaw",-180,180,fallback) : views[view],
     follow:!!read("follow",0,1,Number(follow)),
     joint:read("joint",0,clip.joints.length-1,defaultJoint),
@@ -450,7 +469,7 @@ async function load(item, file = null, config = null, sequence = null) {
       "六脚の比較を見る" : "この素材の比較を見る";
     el("floor").value = state.floor ?? (id ? "0" : "");
     if (config) el("audit").open=config.get("audit")==="1";
-    setFormats();
+    el("turns").open=!!(state.edits.rotations.length || state.turnError || config?.get("turns")==="1");
     el("address").value = "";
     if (!id) {
       back.href = comparison;
@@ -462,6 +481,10 @@ async function load(item, file = null, config = null, sequence = null) {
     showPair();
     refresh(state.edits, true);
     angle(state.angle);
+    if (state.turnError) {
+      turnEditor.message(state.turnError,true);
+      error(state.turnError);
+    }
   } catch (e) {
     if (!request.signal.aborted) error(e.message);
   } finally {
@@ -472,6 +495,8 @@ async function load(item, file = null, config = null, sequence = null) {
       if (pair) selectPair();
     }
   }
+  if (!request.signal.aborted && config?.get("compare")==="1" && clip && el("error").hidden &&
+    Turns.active(edits).length) openScope("turns");
 }
 
 function updateLink() {
@@ -500,6 +525,8 @@ function share() {
   if (edits.speed !== 1) query.set("speed",Math.round(100*edits.speed));
   if (edits.mirror) query.set("mirror","1");
   if (edits.reverse) query.set("reverse","1");
+  Turns.write(query,pair ? "" : id,edits.rotations);
+  if (el("turns").open) query.set("turns","1");
   query.set("follow",Number(state.follow));
   query.set("joint",state.joint);
   query.set("metric",state.metric);
@@ -512,7 +539,7 @@ function share() {
   const suffix = pair ? " → "+studies.find(x=>x.id===pair.second).name : "";
   const caption = el("motion").selectedOptions[0].text+suffix+"　"+(frame+1)+" コマ目";
   showLink(base+"#"+query,caption,(online ? "" : "共有先はオンライン版です。")+
-    "範囲・速さ・反転・視点・選択中の関節を再現します。");
+    "範囲・速さ・反転・適用した回転・視点・選択中の関節を再現します。");
 }
 function download(content, name, type) {
   const url = URL.createObjectURL(new Blob([content],{type}));
@@ -530,6 +557,8 @@ function setFormats() {
   el("format-note").textContent = id ? "JSON には接地計画、出典、編集履歴も残ります。" :
     clip.doc ? "JSON は"+(hasTracks ? "接地、" : "")+"出典欄と注釈を引き継ぎます。BVH は m 単位です。" :
     "手元の BVH には接地情報がありません。JSON では出典が未登録になります。";
+  if (edits.rotations.length && !clip.doc)
+    el("format-note").textContent+=" 回転を加えた BVH は元の単位のまま ZXY 順で保存します。";
 }
 function exportOrigin() {
   if (!id) return {scale:Number(el("unit").value)};
@@ -548,7 +577,7 @@ function save(asJson) {
   try {
     const name=takeName();
     if (asJson) download(Forge.json(clip,edits,exportOrigin()),name+".json","application/json");
-    else download(Forge.bvh(clip,edits),name+".bvh","text/plain;charset=utf-8");
+    else download(Forge.bvh(clip,edits,exportOrigin()),name+".bvh","text/plain;charset=utf-8");
   } catch (e) {
     el("save-error").textContent = e.message;
     el("save-error").hidden = false;
@@ -781,43 +810,60 @@ el("save-plan").onclick = () => {
 // Reuse the stage and its one playback clock. Leave a placeholder to keep the
 // surrounding document in place while a native dialog owns focus and input.
 function openScope(compare) {
-  if (home || !clip || (compare && !pair?.other)) return;
+  const turns=compare==="turns";
+  if (home || !clip || (compare && !turns && !pair?.other) || (turns && !Turns.active(edits).length)) return;
   pause();
   const dialog = el("scope"), stage = el("stage");
   const slot = document.createElement("div");
   slot.style.height = stage.getBoundingClientRect().height+"px";
   slot.style.width = "100%";
-  home = {slot,trigger:compare ? "duet" : "expand",repeat:el("repeat").checked};
+  home = {slot,trigger:turns ? "turn-compare" : compare ? "duet" : "expand",repeat:el("repeat").checked};
   stage.replaceWith(slot);
   dialog.append(stage);
-  dialog.toggleAttribute("data-dual",compare);
+  dialog.toggleAttribute("data-dual",!!compare);
+  dialog.toggleAttribute("data-turns",turns);
   const title = el("motion").selectedOptions[0].text;
-  el("scope-title").textContent = compare ? "接続の比較 ・ 編集前 1×" :
+  el("scope-title").textContent = turns ? "関節の回転 ・ "+edits.speed.toFixed(2)+"×"+(edits.reverse ? " 逆再生" : "") :
+    compare ? "接続の比較 ・ 編集前 1×" :
     title+(pair ? " → "+el("right-motion").title : "");
   if (compare) {
-    duo = Stitch.preview(pair);
+    if (turns) {
+      const changes=Turns.active(edits);
+      const focus=changes.reduce((best,r)=>Math.abs(r.peak-frame)<Math.abs(best.peak-frame) ? r : best);
+      const at=clamp(focus.peak,edits.first,edits.last);
+      const name=edits.mirror ? BVH.pair(focus.joint) : focus.joint;
+      const j=clip.joints.findIndex(j=>j.name===name);
+      duo={...edits,turns:true,at,markers:[j,j],shots:[
+        Forge.preview(clip,edits.mirror,[],sheetForClip()),points
+      ]};
+    } else duo = Stitch.preview(pair);
     el("peak-fixed").hidden = el("second-screen").hidden = false;
+    el("peer").setAttribute("aria-label",turns ? "回転を加えた骨格を同じ時刻と縮尺で表示" :
+      "自動案の骨格を固定案と同じ時刻と縮尺で表示");
     for (const [i,key] of ["fixed","auto"].entries()) {
-      const v = pair.variants[i], name = i===0 ? "固定" : "自動";
-      const label = name+"　"+v.peak.toFixed(2)+" m/s";
+      const v = turns ? {at:duo.at} : pair.variants[i];
+      const label = turns ? (i===0 ? "回転を加える前" : "回転を加えた後") :
+        (i===0 ? "固定" : "自動")+"　"+v.peak.toFixed(2)+" m/s";
       const button = el("peak-"+key);
       const value = document.createElement("strong"), joint = document.createElement("span");
       value.textContent = label;
-      joint.textContent = jointLabel(v.joint)+" ›";
+      joint.textContent = (turns ? (v.at+1)+" コマ目" : jointLabel(v.joint))+" ›";
       button.replaceChildren(value,joint);
-      button.setAttribute("aria-label",label+"　最大速度差の "+(v.at+1)+" コマ目・"+jointLabel(v.joint)+"へ移動");
+      button.setAttribute("aria-label",label+"　"+(turns ? (v.at+1)+" コマ目" :
+        "最大速度差の "+(v.at+1)+" コマ目・"+jointLabel(v.joint))+"へ移動");
       button.onclick = () => seek(v.at);
     }
     el("duet-hint").hidden = false;
+    el("duet-hint").textContent=turns ? "上の番号で調整箇所へ" : "上の数値でピークへ";
     el("repeat").checked = true;
     el("seek").min = duo.first+1;
     el("seek").max = duo.last+1;
-    markRange(duo.start,pair.stop,duo.first,duo.last);
+    if (!turns) markRange(duo.start,pair.stop,duo.first,duo.last);
     fitCamera();
   }
   dialog.showModal();
   stage.focus({preventScroll:true});
-  display(duo ? duo.first : frame);
+  display(duo && !turns ? duo.first : frame);
 }
 function closeScope() {
   if (!home) return;
@@ -832,12 +878,28 @@ function closeScope() {
     el("peak-fixed").hidden = el("second-screen").hidden = el("duet-hint").hidden = true;
     el("seek").min = 1;
     el("seek").max = clip.rows.length;
-    markRange(pair.start,pair.stop,0,clip.rows.length-1);
+    if (pair) markRange(pair.start,pair.stop,0,clip.rows.length-1);
     fitCamera();
   }
   display(frame);
-  el(trigger).focus({preventScroll:true});
+  el(trigger).focus({preventScroll:trigger!=="turn-compare"});
 }
+const turnEditor=Turns.controls({
+  get:()=>({clip,id,pair,edits,frame,points,sheet:clip ? sheetForClip() : null}),
+  label:jointLabel,
+  commit:(rotations,peak)=>{
+    if (peak!==undefined) frame=peak;
+    if (el("error").textContent.includes("リンクの回転")) el("error").hidden=true;
+    edit({rotations});
+  },
+  draw:(rows,view,joint)=>{
+    const viewCamera=projection(false,[rows],views[viewNames.indexOf(view)]);
+    render(el("turn-from"),viewCamera,joint,rows[0]);
+    render(el("turn-to"),viewCamera,joint,rows[1]);
+  },
+  compare:()=>openScope("turns"),
+  go:seek
+});
 el("expand").onclick = () => openScope(false);
 el("duet").onclick = () => openScope(true);
 el("shrink").onclick = closeScope;

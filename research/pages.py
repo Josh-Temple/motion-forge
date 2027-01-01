@@ -26,6 +26,7 @@ STATIC = (
     "diagnostics.js",
     "support.js",
     "stitch.js",
+    "turns.js",
     "studio.js",
     "share.js",
     "review.js",

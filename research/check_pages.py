@@ -120,6 +120,23 @@ def downloads(page, root, url, tmp):
         not page.is_visible("#audit-link")
         and page.get_attribute("#audit-link", "href") == "studio.html"
     )
+    page.uncheck("#mask")
+    if not page.evaluate("el('metrics').open"):
+        page.click("#metrics summary")
+    page.click('#metrics a[href*="sit_rise"]')
+    page.wait_for_function("typeof duo!=='undefined' && duo?.turns && frame===146")
+    assert page.evaluate("edits.rotations.length===10 && yaw===90 && id==='sit_rise'")
+    page.tap("#shrink")
+    page.tap("#share")
+    share = page.input_value("#address")
+    assert share.startswith(url + "studio.html#") and "pose=1" in share
+    page.keyboard.press("Escape")
+    page.goto(share)
+    page.reload()
+    page.wait_for_function("typeof edits!=='undefined' && edits?.rotations.length===10")
+    assert page.evaluate("frame===146 && !el('scope').open")
+    sample = json.loads(download(page, "#save-json", tmp).read_text("utf-8"))
+    assert len(sample["meta"]["history"][-1]["rotations_before_edits"]) == 10
     assert not [r for r in requests if r.startswith("http") and not r.startswith(url)]
     assert not errors, errors
 
@@ -145,7 +162,7 @@ def main():
             page.set_default_timeout(10000)
             downloads(page, root, url, tmp)
             browser.close()
-            print("Pages path, downloads, review, sequences, joins and multiped links OK")
+            print("Pages path, four downloads, review, joins, multipeds and posture links OK")
 
 
 if __name__ == "__main__":

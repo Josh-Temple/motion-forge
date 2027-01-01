@@ -146,6 +146,7 @@ def inline_files(html, root, template):
         "support.js",
         "share.js",
         "stitch.js",
+        "turns.js",
         "studio.js",
         "review.js",
         "player.js",

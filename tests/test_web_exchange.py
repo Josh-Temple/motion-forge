@@ -232,3 +232,127 @@ def test_browser_no_support_and_stationary_pairs():
     assert missing["metrics"]["float_max_m"] is None
     assert still["metrics"]["slide_mean_m_s"] == still["metrics"]["angle_step_max_deg"] == 0
     assert still["peaks"]["slide_peak_m_s"]["frame"] == 2
+
+
+@pytest.mark.parametrize("reflect", [False, True])
+def test_rotation_order_uses_original_frames_and_own_axes_before_mirror(reflect):
+    from motion_forge.posture import rotate_window
+
+    c = fixture()
+    changes = [
+        ("Right腕", "Z", 23, 0, 6, 16),
+        ("Right腕", "X", 50, 4, 9, 17),
+        ("Right腕", "Y", -39, 1, 3, 15),
+    ]
+    expected = c
+    items = []
+    for name, axis, degrees, start, peak, stop in changes:
+        expected = rotate_window(expected, name, axis, degrees, start, peak, stop)
+        items.append(
+            dict(joint=name, axis=axis, degrees=degrees, start=start, peak=peak, stop=stop)
+        )
+    if reflect:
+        expected = mirror(expected, [("Left腕", "Right腕"), ("Left先", "Right先")])
+    print_data = run_js(
+        """
+        const c=Forge.decode(JSON.stringify(input.doc)), before=JSON.stringify(c);
+        const edits={rotations:input.rotations,mirror:input.reflect,reverse:true,first:2,last:13,speed:1.2};
+        const points=Forge.preview(c,edits.mirror,edits.rotations).map(r=>Array.from(r));
+        const doc=Forge.edited(c,edits), bvh=Forge.bvh(c,edits);
+        console.log(JSON.stringify([points,doc,bvh,before===JSON.stringify(c)]));
+        """,
+        dict(doc=c.to_dict(), rotations=items, reflect=reflect),
+    )
+    points, doc, text, unchanged = print_data
+    assert unchanged
+    np.testing.assert_allclose(np.array(points).reshape(17, 5, 3), expected.fk()[0], atol=2e-11)
+    seq = slice(13, 1, -1)
+    cut = Clip(expected.rig, expected.fps * 1.2, expected.local[seq], expected.translations[seq])
+    world_match(Clip.from_dict(doc), cut)
+    world_match(bvh.loads(text), cut, order=[0, 1, 3, 2, 4])
+    assert doc["meta"]["history"][-1]["rotations_before_edits"] == [
+        {**i, "curve": "quintic"} for i in items
+    ]
+    for name, data in expected.contacts.items():
+        np.testing.assert_array_equal(data[seq], doc["contacts"][name])
+
+
+def test_mixed_bvh_positions_preserve_native_units_with_local_turns():
+    from motion_forge.posture import rotate_window
+
+    sample = Path("tests/fixtures/branch.bvh").read_text()
+    sample = (
+        sample.replace("Frames: 2", "Frames: 6") + "\n".join(sample.splitlines()[-2:] * 2) + "\n"
+    )
+    data = run_js(
+        """
+        const c=BVH.decode(input), saved=JSON.stringify(c.rows);
+        const e={rotations:[{joint:'A:joint',axis:'Y',degrees:65,start:1,peak:3,stop:6}],
+          first:0,last:5,mirror:false,reverse:false,speed:1};
+        const points=Forge.preview(c,false,e.rotations).map(r=>Array.from(r));
+        const doc=Forge.edited(c,e,{scale:0.01}), bvh=Forge.bvh(c,e,{scale:0.01});
+        console.log(JSON.stringify([points,doc,bvh,saved===JSON.stringify(c.rows)]));
+        """,
+        sample,
+    )
+    points, doc, text, unchanged = data
+    assert unchanged
+
+    def expected(scale):
+        return rotate_window(bvh.loads(sample, scale=scale), "A:joint", "Y", 65, 1, 3, 6)
+
+    np.testing.assert_allclose(np.array(points).reshape(6, 5, 3), expected(1).fk()[0], atol=2e-11)
+    world_match(Clip.from_dict(doc), expected(0.01))
+    world_match(bvh.loads(text), expected(1))
+
+
+def test_local_turn_validation_and_contact_guard_at_both_file_boundaries():
+    result = run_js(
+        """
+        const c=Forge.decode(JSON.stringify(input)), good={joint:"Right腕",axis:"Y",degrees:32,start:2,peak:6,stop:13};
+        const bad=[{joint:'Left腕'}, {joint:'Right先'}, {joint:'nope'}, {joint:'__proto__'},
+          {degrees:0},{degrees:0.5},{degrees:NaN},{degrees:true},{degrees:91},{axis:'z'},{curve:'linear'},
+          {start:-1},{peak:2},{peak:12},{stop:18},{stop:'17'},{peak:null},{start:2.5}];
+        const plans=bad.map(s=>[{...good,...s}]).concat([[null],new Array(13).fill(good)]);
+        const failed=[];
+        for (const [i,rotations] of plans.entries()) {
+          const e={rotations,first:15,last:16,speed:1,mirror:true};
+          for (const fn of [()=>Forge.bvh(c,e),()=>Forge.json(c,e),()=>Forge.preview(c,true,rotations)]){
+            try { fn(); failed.push(i); } catch(e) { if(e instanceof TypeError) throw e; }
+          }
+        }
+        // Support at both unchanged boundary frames only.
+        const plan=Forge.rotationPlan(c,[{...good,joint:"Left腕",start:4,peak:5,stop:7}]);
+        console.log(JSON.stringify([failed,plan[0].joint]));
+        """,
+        fixture().to_dict(),
+    )
+    assert result == [[], "Left腕"]
+
+
+def test_bundled_heading_and_posture_examples_in_the_preview():
+    from motion_forge.authoring import generate
+    from motion_forge.rotation import rotate
+    from research.posture import apply
+
+    recipes = json.loads(Path("examples/posture.json").read_text())
+    for name, items in recipes.items():
+        clip = apply(generate(name), items, "quintic")
+        result = run_js(
+            """
+            const c=BVH.decode(input.raw);
+            const keys=input.items.map(([joint,axis,degrees,start,peak,stop])=>({joint,axis,degrees,start,peak,stop}));
+            const p=Forge.preview(c,false,keys);
+            console.log(JSON.stringify([p.map(r=>Array.from(r)),p.map(r=>r.front)]));
+            """,
+            dict(raw=Path(f"assets/{name}.bvh").read_text(), items=items),
+        )
+        xyz, q = clip.fk()
+        points = np.array(result[0]).reshape(xyz.shape)
+        np.testing.assert_allclose(points, xyz, atol=1e-9, rtol=0)
+        h, t = [clip.rig.index(j) for j in ("Head", "Head__end")]
+        face = 0.41 * xyz[:, h] + 0.59 * xyz[:, t]
+        guide = face + rotate(q[:, h], [0, 0, 0.104])
+        np.testing.assert_allclose(
+            np.array(result[1]), np.stack([face, guide], axis=1), atol=1e-9, rtol=0
+        )

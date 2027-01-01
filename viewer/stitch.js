@@ -79,7 +79,7 @@ const Stitch = (() => {
       first:Math.max(0,start-30),
       last:Math.min(...clips.map(c=>c.rows.length), pair.stop+30)-1,
       start,speed:1,reverse:false,
-      shots:clips.map(c=>c.rows.map(row=>BVH.fk(c.joints,row))),
+      shots:clips.map(c=>Forge.preview(c,false)),
       markers:pair.variants.map(v=>pair.clip.joints.findIndex(j=>j.name===v.joint))
     };
   }
